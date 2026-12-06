@@ -59,7 +59,8 @@
         <a class="map-teaser" href="#/map" id="teaser"><div class="over"><span>${stats.sightings} ${S.gloves_on_map}</span><span>${stats.countries} countries →</span></div></a>
         <div class="stats"><div><b>${stats.sightings}</b><span>Gloves</span></div><div><b>${stats.countries}</b><span>Countries</span></div><div><b>${stats.reunited}</b><span>Reunited</span></div></div></section>`;
     const t = makeMap($('#teaser'), { dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, zoomControl: false, attributionControl: false });
-    t.setView([35, 10], 1); addPins(t, rows, false); t.getContainer().querySelectorAll('.leaflet-control-zoom').forEach(e => e.remove());
+    t.setView([35, 10], 1); addPins(t, rows, false);
+    if (rows.length) t.fitBounds(rows.map(s => [s.lat, s.lng]), { padding: [20, 20] }); t.getContainer().querySelectorAll('.leaflet-control-zoom').forEach(e => e.remove());
   }
 
   async function community() {

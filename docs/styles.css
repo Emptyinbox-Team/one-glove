@@ -58,8 +58,8 @@ h1{font-size:46px}h2{font-size:30px}h3{font-size:22px}
 .pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:var(--paper2);color:var(--paper-ink2)}
 .pill.reunited{background:var(--green);color:#fff}.pill.claimed{background:var(--gold);color:var(--ink)}.pill.ig{background:#e1306c;color:#fff}
 
-.map-teaser{position:relative;height:150px;border-radius:16px;overflow:hidden;background:#cfe3ef}
-.map-teaser .over{position:absolute;inset:auto 12px 12px;background:rgba(17,17,17,.85);color:var(--cream);padding:10px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.map-teaser{display:block;position:relative;height:150px;border-radius:16px;overflow:hidden;background:#cfe3ef}
+.map-teaser .over{position:absolute;z-index:500;inset:auto 12px 12px;background:rgba(17,17,17,.85);color:var(--cream);padding:10px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
 
 /* Forms */
 .form{display:flex;flex-direction:column;gap:14px}
