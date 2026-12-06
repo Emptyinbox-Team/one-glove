@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#111111"/>
+  <g transform="translate(0 -120)">
+  <g fill="none" stroke-linecap="round" stroke-width="34">
+    <path d="M272 540 A240 240 0 0 1 752 540" stroke="#E23A2E"/>
+    <path d="M328 540 A184 184 0 0 1 696 540" stroke="#F5C132"/>
+    <path d="M384 540 A128 128 0 0 1 640 540" stroke="#2DA84F"/>
+  </g>
+  <path fill="#F6EEDC" transform="translate(512 560) scale(0.86) translate(-512 -560)" d="M512 442 c-18 0 -32 14 -32 32 v140 h-14 v-118 c0 -18 -14 -32 -32 -32 s-32 14 -32 32 v160 h-14 v-70 c0 -18 -14 -32 -32 -32 s-32 14 -32 32 v120 c0 86 70 156 156 156 h78 c86 0 156 -70 156 -156 v-144 c0 -18 -14 -32 -32 -32 s-32 14 -32 32 v94 h-14 v-152 c0 -18 -14 -32 -32 -32 s-32 14 -32 32 v128 h-14 v-158 c0 -18 -14 -32 -32 -32 z"/>
+  </g>
+  <text x="512" y="818" text-anchor="middle" font-family="'Bebas Neue','Arial Narrow',Impact,sans-serif" font-size="150" letter-spacing="10" fill="#F5C132">ONE GLOVE</text>
+  <text x="512" y="880" text-anchor="middle" font-family="'Bebas Neue','Arial Narrow',Impact,sans-serif" font-size="46" letter-spacing="4" fill="#F5C132">LET'S GET TOGETHER AND REUNITE</text>
+</svg>

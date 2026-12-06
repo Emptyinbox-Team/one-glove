@@ -1,0 +1,56 @@
+name: OneGlove
+options:
+  bundleIdPrefix: app.oneglove
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.4"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Secrets.xcconfig
+  Release: Secrets.xcconfig
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.20.0"
+targets:
+  OneGlove:
+    type: application
+    platform: iOS
+    sources:
+      - path: OneGlove
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    entitlements:
+      path: OneGlove/OneGlove.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        com.apple.developer.associated-domains:
+          - applinks:oneglove.app
+    info:
+      path: OneGlove/Info.plist
+      properties:
+        CFBundleDisplayName: One Glove
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: One Glove photographs the glove you found or the one you still have.
+        NSPhotoLibraryUsageDescription: Pick a photo of the glove from your library.
+        NSLocationWhenInUseUsageDescription: Your location pins where the glove was found or last seen. The public Wall only ever shows it fuzzed to about 200 m.
+        UIAppFonts: [BebasNeue-Regular.ttf, WorkSans.ttf]
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.oneglove.ios
+        SWIFT_VERSION: "5.10"
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One Glove</title>
+<meta name="description" content="A global community for lonely gloves. Found one? Photograph it. Lost one? Find it here.">
+<meta name="theme-color" content="#111111">
+<meta property="og:title" content="One Glove — let's get together and reunite">
+<meta property="og:description" content="Found a lonely glove? Photograph it where it lies. Lost one? Search the world map.">
+<meta property="og:image" content="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a href="#/" class="brand" aria-label="One Glove home">
+    <svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M14 58a36 36 0 0 1 72 0" stroke="#E23A2E"/><path d="M24 58a26 26 0 0 1 52 0" stroke="#F5C132"/><path d="M34 58a16 16 0 0 1 32 0" stroke="#2DA84F"/></g><path fill="#F6EEDC" d="M50 44c-3 0-5 2-5 5v22h-2V54c0-3-2-5-5-5s-5 2-5 5v25h-2V68c0-3-2-5-5-5s-5 2-5 5v19c0 8 7 14 14 14h14c8 0 14-6 14-14V65c0-3-2-5-5-5s-5 2-5 5v9h-2V52c0-3-2-5-5-5s-5 2-5 5v19h-2V49c0-3-2-5-5-5z"/></svg>
+    <span>ONE GLOVE</span>
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#/" data-tab="home">Home</a>
+    <a href="#/map" data-tab="map">Map</a>
+    <a href="#/community" data-tab="community">Gloves</a>
+    <a href="#/lost" data-tab="lost">Lost?</a>
+  </nav>
+</header>
+
+<main id="view" class="view" aria-live="polite"></main>
+
+<a href="#/found" class="fab" id="fab" aria-label="Found a glove"><span>+</span> Found a glove</a>
+
+<div id="modal" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"><button class="modal-x" id="modalClose" aria-label="Close">×</button><div id="modalBody"></div></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="demo-data.js"></script>
+<script src="strings.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
