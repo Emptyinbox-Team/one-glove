@@ -58,9 +58,10 @@ window.OG_ART = function (p) {
       const path = `app/${crypto.randomUUID()}.jpg`;
       const { error: ue } = await sb.storage.from(cfg.PHOTO_BUCKET).upload(path, file, { contentType: 'image/jpeg' }); if (ue) throw ue;
       const { data: { user } } = await sb.auth.getUser();
-      const row = { photo_path: path, caption: s.caption, glove_type: s.glove_type, colours: s.colours, lat: s.lat, lng: s.lng, place: s.place, city: s.city, country: s.country, found_at: s.found_at, device_id: deviceId, owner_id: user?.id || null, status: 'live', source: 'app' };
-      const { data, error } = await sb.from('og_sightings').insert(row).select('id').single(); if (error) throw error;
-      return { ...row, id: data.id, photo_url: this.photoUrl(path), likes_count: 0 }; },
+      // ponytail: id made client-side because anon has no select policy on og_sightings, so insert().select() would fail RLS
+      const row = { id: crypto.randomUUID(), photo_path: path, caption: s.caption, glove_type: s.glove_type, colours: s.colours, lat: s.lat, lng: s.lng, place: s.place, city: s.city, country: s.country, found_at: s.found_at || new Date().toISOString(), device_id: deviceId, owner_id: user?.id || null, status: 'live', source: 'app' };
+      const { error } = await sb.from('og_sightings').insert(row); if (error) throw error;
+      return { ...row, photo_url: this.photoUrl(path), likes_count: 0 }; },
     async toggleLike(id) { const { data, error } = await sb.rpc('og_toggle_like', { p_sighting: id, p_liker: deviceId }); if (error) throw error; const l = demo.likes(); const on = !l.has(id); on ? l.add(id) : l.delete(id); try { localStorage.setItem('og_likes', JSON.stringify([...l])); } catch {} return on; },
     liked(id) { return demo.likes().has(id); },
     async report(id, reason) { await sb.rpc('og_report', { p_sighting: id, p_reporter: deviceId, p_reason: reason || 'inappropriate' }); return true; },
