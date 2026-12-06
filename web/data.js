@@ -28,8 +28,8 @@ window.OG_ART = function (p) {
     likes() { try { return new Set(JSON.parse(localStorage.getItem('og_likes') || '[]')); } catch { return new Set(); } },
     async wall() { return this.load().filter(s => s.status !== 'hidden').sort((a, b) => b.found_at.localeCompare(a.found_at)); },
     async get(id) { return this.load().find(s => s.id === id) || null; },
-    async search({ lat, lng, radius_m, from, to, type }) {
-      return this.load().filter(s => ['live', 'claimed'].includes(s.status) && s.found_at >= from && s.found_at <= to && (!type || s.glove_type === type))
+    async search({ lat, lng, radius_m, from, to, type, kind = 'found' }) {
+      return this.load().filter(s => ['live', 'claimed'].includes(s.status) && (s.kind || 'found') === kind && s.found_at >= from && s.found_at <= to && (!type || s.glove_type === type))
         .map(s => ({ ...s, distance_m: Math.round(km({ lat, lng }, s) * 1000) })).filter(s => s.distance_m <= radius_m)
         .sort((a, b) => a.distance_m - b.distance_m || b.found_at.localeCompare(a.found_at)); },
     async submit(s, file) {
@@ -41,7 +41,7 @@ window.OG_ART = function (p) {
     liked(id) { return this.likes().has(id); },
     async report(id) { return true; },
     async stats() { const rows = this.load(); const by = {}; rows.forEach(r => { by[r.country] = (by[r.country] || 0) + 1; });
-      return { sightings: rows.length, countries: Object.keys(by).length, reunited: rows.filter(r => r.status === 'reunited').length, by_country: Object.entries(by).map(([country, n]) => ({ country, n })).sort((a, b) => b.n - a.n) }; },
+      return { sightings: rows.filter(r => (r.kind || 'found') === 'found').length, apbs: rows.filter(r => r.kind === 'lost' && r.status === 'live').length, countries: Object.keys(by).length, reunited: rows.filter(r => r.status === 'reunited').length, by_country: Object.entries(by).map(([country, n]) => ({ country, n })).sort((a, b) => b.n - a.n) }; },
     async claim(id, message) { return { ok: true, demo: true }; },
     async queueLink(row) { let q = []; try { q = JSON.parse(localStorage.getItem('og_queue') || '[]'); } catch {} q.unshift({ ...row, created_at: new Date().toISOString() }); try { localStorage.setItem('og_queue', JSON.stringify(q)); } catch {} return true; },
     async queue() { try { return JSON.parse(localStorage.getItem('og_queue') || '[]'); } catch { return []; } },
@@ -53,13 +53,13 @@ window.OG_ART = function (p) {
     shape(r) { return { ...r, photo_url: r.photo_path.startsWith('demo/') ? window.OG_ART(window.OG_DEMO[+r.photo_path.slice(10,12)-1]?.ph) : this.photoUrl(r.photo_path) }; },
     async wall() { const { data, error } = await sb.from('og_wall').select('*').order('found_at', { ascending: false }).limit(300); if (error) throw error; return data.map(r => this.shape(r)); },
     async get(id) { const { data } = await sb.from('og_wall').select('*').eq('id', id).maybeSingle(); return data ? this.shape(data) : null; },
-    async search({ lat, lng, radius_m, from, to, type }) { const { data, error } = await sb.rpc('og_search', { p_lat: lat, p_lng: lng, p_radius_m: radius_m, p_from: from, p_to: to, p_type: type || null }); if (error) throw error; return data.map(r => this.shape(r)); },
+    async search({ lat, lng, radius_m, from, to, type, kind = 'found' }) { const { data, error } = await sb.rpc('og_search', { p_lat: lat, p_lng: lng, p_radius_m: radius_m, p_from: from, p_to: to, p_type: type || null, p_kind: kind }); if (error) throw error; return data.map(r => this.shape(r)); },
     async submit(s, file) {
       const path = `app/${crypto.randomUUID()}.jpg`;
       const { error: ue } = await sb.storage.from(cfg.PHOTO_BUCKET).upload(path, file, { contentType: 'image/jpeg' }); if (ue) throw ue;
       const { data: { user } } = await sb.auth.getUser();
       // ponytail: id made client-side because anon has no select policy on og_sightings, so insert().select() would fail RLS
-      const row = { id: crypto.randomUUID(), photo_path: path, caption: s.caption, glove_type: s.glove_type, colours: s.colours, lat: s.lat, lng: s.lng, place: s.place, city: s.city, country: s.country, found_at: s.found_at || new Date().toISOString(), device_id: deviceId, owner_id: user?.id || null, status: 'live', source: 'app' };
+      const row = { id: crypto.randomUUID(), kind: s.kind || 'found', reward: s.reward || null, photo_path: path, caption: s.caption, glove_type: s.glove_type, colours: s.colours, lat: s.lat, lng: s.lng, place: s.place, city: s.city, country: s.country, found_at: s.found_at || new Date().toISOString(), device_id: deviceId, owner_id: user?.id || null, status: 'live', source: 'app' };
       const { error } = await sb.from('og_sightings').insert(row); if (error) throw error;
       return { ...row, photo_url: this.photoUrl(path), likes_count: 0 }; },
     async toggleLike(id) { const { data, error } = await sb.rpc('og_toggle_like', { p_sighting: id, p_liker: deviceId }); if (error) throw error; const l = demo.likes(); const on = !l.has(id); on ? l.add(id) : l.delete(id); try { localStorage.setItem('og_likes', JSON.stringify([...l])); } catch {} return on; },

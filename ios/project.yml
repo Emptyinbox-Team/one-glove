@@ -34,14 +34,14 @@ targets:
       path: OneGlove/Info.plist
       properties:
         CFBundleDisplayName: One Glove
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: One Glove photographs the glove you found or the one you still have.
         NSPhotoLibraryUsageDescription: Pick a photo of the glove from your library.
-        NSLocationWhenInUseUsageDescription: Your location pins where the glove was found or last seen. The public Wall only ever shows it fuzzed to about 200 m.
+        NSLocationWhenInUseUsageDescription: Your location pins where the glove was found or last seen. Everyone else sees it rounded to about 100 m.
         UIAppFonts: [BebasNeue-Regular.ttf, WorkSans.ttf]
         SUPABASE_URL: $(SUPABASE_URL)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)

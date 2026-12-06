@@ -9,6 +9,7 @@ enum Theme {
     static let gold  = Color(red: 0.961, green: 0.757, blue: 0.196)
     static let red   = Color(red: 0.886, green: 0.227, blue: 0.180)
     static let green = Color(red: 0.176, green: 0.659, blue: 0.310)
+    static let blue  = Color(red: 0.184, green: 0.435, blue: 0.839)   // APB pins
 
     static func display(_ size: CGFloat) -> Font { .custom("BebasNeue-Regular", size: size) }
     static func body(_ size: CGFloat = 16, weight: Font.Weight = .regular) -> Font { .custom("WorkSans", size: size).weight(weight) }

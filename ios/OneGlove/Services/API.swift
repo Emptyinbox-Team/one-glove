@@ -4,105 +4,88 @@ import AuthenticationServices
 import CryptoKit
 import UIKit
 
-/// All talk to Supabase goes through here.
+/// All talk to Supabase goes through here. Public reads use the fuzzed `og_wall` view and the og_* RPCs.
 enum API {
-    private static var decoder: JSONDecoder {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .custom { dec in
-            let s = try dec.singleValueContainer().decode(String.self)
-            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let d = f.date(from: s) { return d }
-            f.formatOptions = [.withInternetDateTime]
-            if let d = f.date(from: s) { return d }
-            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: "bad date \(s)"))
-        }
-        return d
+    // MARK: Read
+    static func wall(limit: Int = 300) async throws -> [Sighting] {
+        try await supabase.from("og_wall").select().order("found_at", ascending: false).limit(limit).execute().value
     }
 
-    // MARK: Wall
-    static func wall(near lat: Double?, lng: Double?, kind: Kind? = nil) async throws -> [Post] {
-        var q = supabase.from("wall").select()
-        if let kind { q = q.eq("kind", value: kind.rawValue) }
-        let posts: [Post] = try await q.order("seen_at", ascending: false).limit(200).execute(decoder: decoder).value
-        guard let lat, let lng else { return posts }
-        return posts.sorted { distance($0, lat, lng) < distance($1, lat, lng) }
-    }
-
-    static func distance(_ p: Post, _ lat: Double, _ lng: Double) -> Double {
-        guard let plat = p.lat, let plng = p.lng else { return .greatestFiniteMagnitude }
-        let dx = (plng - lng) * cos(lat * .pi / 180) * 111_320, dy = (plat - lat) * 110_540
-        return (dx*dx + dy*dy).squareRoot()
-    }
-
-    static func post(_ id: UUID) async throws -> Post? {
-        let rows: [Post] = try await supabase.from("wall").select().eq("id", value: id.uuidString).limit(1).execute(decoder: decoder).value
+    static func get(_ id: UUID) async throws -> Sighting? {
+        let rows: [Sighting] = try await supabase.from("og_wall").select().eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }
 
-    static func myPosts(owner: UUID) async throws -> [Post] {
-        try await supabase.from("posts").select().eq("owner_id", value: owner.uuidString).order("created_at", ascending: false).execute(decoder: decoder).value
+    static func search(lat: Double, lng: Double, radiusM: Int, from: Date, to: Date, type: GloveType?, kind: Kind = .found) async throws -> [Sighting] {
+        let iso = ISO8601DateFormatter()
+        var p: [String: AnyJSON] = ["p_lat": .double(lat), "p_lng": .double(lng), "p_radius_m": .integer(radiusM),
+                                    "p_from": .string(iso.string(from: from)), "p_to": .string(iso.string(from: to))]
+        p["p_type"] = type.map { .string($0.rawValue) } ?? .null
+        p["p_kind"] = .string(kind.rawValue)
+        return try await supabase.rpc("og_search", params: p).execute().value
     }
 
-    // MARK: Create
+    static func stats() async throws -> Stats {
+        try await supabase.rpc("og_stats").execute().value
+    }
+
+    // MARK: Write
     static func uploadPhoto(_ image: UIImage) async throws -> String {
         let data = image.resized(maxSide: 1600).jpegData(compressionQuality: 0.85)!
-        let path = "photos/\(UUID().uuidString).jpg"
-        try await supabase.storage.from("photos").upload(path, data: data, options: FileOptions(contentType: "image/jpeg"))
+        let path = "app/\(UUID().uuidString.lowercased()).jpg"
+        try await supabase.storage.from("og-photos").upload(path, data: data, options: FileOptions(contentType: "image/jpeg"))
         return path
     }
 
-    static func create(_ p: NewPost) async throws -> Post {
-        let created: Post = try await supabase.from("posts").insert(p).select().single().execute(decoder: decoder).value
-        return created
+    static func submit(_ s: NewSighting) async throws -> Sighting {
+        try await supabase.from("og_sightings").insert(s).execute()
+        return Sighting(new: s)
     }
 
-    static func findMatches(for postId: UUID) async throws -> [Match] {
-        try await supabase.rpc("find_matches", params: ["p_post_id": postId.uuidString]).execute(decoder: decoder).value
+    static func toggleLike(_ id: UUID, liker: String) async throws -> Int {
+        try await supabase.rpc("og_toggle_like", params: ["p_sighting": id.uuidString, "p_liker": liker]).execute().value
     }
 
-    // MARK: Matches
-    static func matches(forMyPosts ids: [UUID]) async throws -> [Match] {
-        guard !ids.isEmpty else { return [] }
-        let list = ids.map(\.uuidString)
-        let a: [Match] = try await supabase.from("matches").select().in("lost_post_id", values: list).is("rejected_by", value: nil).execute(decoder: decoder).value
-        let b: [Match] = try await supabase.from("matches").select().in("found_post_id", values: list).is("rejected_by", value: nil).execute(decoder: decoder).value
-        return Array(Set(a + b)).sorted { $0.score > $1.score }
+    static func report(_ id: UUID, reporter: String, reason: String) async throws {
+        try await supabase.rpc("og_report", params: ["p_sighting": id.uuidString, "p_reporter": reporter, "p_reason": reason]).execute()
     }
 
-    static func confirm(_ match: Match, yes: Bool) async throws -> Match {
-        try await supabase.rpc("confirm_match", params: ["p_match_id": AnyJSON.string(match.id.uuidString), "p_yes": AnyJSON.bool(yes)]).single().execute(decoder: decoder).value
+    static func claim(_ id: UUID, claimant: UUID, message: String) async throws {
+        try await supabase.from("og_claims").insert(["sighting_id": id.uuidString, "claimant_id": claimant.uuidString, "message": message]).execute()
     }
 
-    static func markReunited(_ match: Match) async throws -> Reunion {
-        try await supabase.rpc("mark_reunited", params: ["p_match_id": match.id.uuidString]).single().execute(decoder: decoder).value
+    static func queueInstagramLink(_ url: String, hint: String?) async throws {
+        var row = ["source": "link", "instagram_url": url]
+        if let hint, !hint.isEmpty { row["place_hint"] = hint }
+        try await supabase.from("og_ingest_queue").insert(row).execute()
     }
 
-    // MARK: Chat
-    static func messages(_ matchId: UUID) async throws -> [Message] {
-        try await supabase.from("messages").select().eq("match_id", value: matchId.uuidString).order("created_at").execute(decoder: decoder).value
-    }
-    static func send(_ body: String, matchId: UUID, sender: UUID) async throws {
-        try await supabase.from("messages").insert(["match_id": matchId.uuidString, "sender_id": sender.uuidString, "body": body]).execute()
-    }
-
-    // MARK: Profile
     static func profile(_ id: UUID) async throws -> Profile? {
-        let rows: [Profile] = try await supabase.from("profiles").select().eq("id", value: id.uuidString).limit(1).execute(decoder: decoder).value
+        let rows: [Profile] = try await supabase.from("og_profiles").select().eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }
 }
 
-// MARK: - Session (Sign in with Apple)
+// MARK: - Session (Sign in with Apple) + device identity + local likes
 
 @Observable
 final class SessionStore {
     var userId: UUID?
     var profile: Profile?
+    var liked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "liked") ?? [])
     private var nonce = ""
 
-    var deviceId: String {
+    /// Stable anonymous id: likes, reports and "my sightings" work without an account.
+    let deviceId: String = {
         if let s = UserDefaults.standard.string(forKey: "deviceId") { return s }
-        let s = UUID().uuidString; UserDefaults.standard.set(s, forKey: "deviceId"); return s
+        let s = UUID().uuidString.lowercased(); UserDefaults.standard.set(s, forKey: "deviceId"); return s
+    }()
+
+    var liker: String { userId?.uuidString.lowercased() ?? deviceId }
+
+    func setLiked(_ id: UUID, _ on: Bool) {
+        if on { liked.insert(id.uuidString) } else { liked.remove(id.uuidString) }
+        UserDefaults.standard.set(Array(liked), forKey: "liked")
     }
 
     func restore() async {
@@ -111,7 +94,7 @@ final class SessionStore {
 
     func prepareRequest(_ request: ASAuthorizationAppleIDRequest) {
         nonce = Self.randomNonce()
-        request.requestedScopes = []
+        request.requestedScopes = [.fullName]
         request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 

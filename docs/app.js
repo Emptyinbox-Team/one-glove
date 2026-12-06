@@ -19,7 +19,7 @@
   async function all() { if (!cache) cache = await OG.wall(); return cache; }
   const invalidate = () => { cache = null; };
 
-  function pin(s) { return L.divIcon({ className: '', html: `<div class="og-pin ${s.status}"></div>`, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28] }); }
+  function pin(s) { return L.divIcon({ className: '', html: `<div class="og-pin ${s.status}${s.kind === 'lost' ? ' apb' : ''}"></div>`, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28] }); }
   function popup(s) { return `<img src="${esc(s.photo_url)}" alt=""><div class="cap">${esc(s.caption)}</div><div class="meta">${esc(place(s))}<br>${when(s.found_at)}</div><a href="#/g/${esc(s.id)}">Open</a>`; }
   function makeMap(el, opts = {}) {
     const m = L.map(el, { zoomControl: false, attributionControl: true, ...opts });
@@ -34,7 +34,7 @@
   }
 
   function card(s, cls = '') {
-    return `<button class="card ${cls}" data-go="#/g/${esc(s.id)}"><img src="${esc(s.photo_url)}" alt="${esc(s.caption)}" loading="lazy"><div class="cb"><div class="cap">${esc(s.caption)}</div><div class="meta"><span>${esc(s.city || '')} ${flag(s.country)}</span><span>♥ ${s.likes_count || 0}</span></div></div></button>`;
+    return `<button class="card ${cls}" data-go="#/g/${esc(s.id)}"><img src="${esc(s.photo_url)}" alt="${esc(s.caption)}" loading="lazy">${s.kind === 'lost' ? '<span class="apb-badge">APB</span>' : ''}<div class="cb"><div class="cap">${esc(s.caption)}</div><div class="meta"><span>${esc(s.city || '')} ${flag(s.country)}</span><span>♥ ${s.likes_count || 0}</span></div></div></button>`;
   }
 
   // ---------- screens ----------
@@ -74,24 +74,27 @@
   }
 
   async function mapPage() {
-    view.innerHTML = `<div id="map"></div><div class="map-page"></div><div class="map-legend"><span><i style="background:var(--red)"></i>Unclaimed</span><span><i style="background:var(--gold)"></i>Claimed</span><span><i style="background:var(--green)"></i>Reunited</span></div>`;
+    view.innerHTML = `<div id="map"></div><div class="map-page"></div><div class="map-legend"><span><i style="background:var(--red)"></i>Unclaimed</span><span><i style="background:var(--gold)"></i>Claimed</span><span><i style="background:var(--green)"></i>Reunited</span><span><i style="background:#2F6FD6"></i>APB (lost)</span></div>`;
     const rows = await all();
     mapObj = makeMap($('#map')); addPins(mapObj, rows); if (rows.length) mapObj.fitBounds(L.latLngBounds(rows.map(s => [s.lat, s.lng])), { padding: [30, 30] }); else mapObj.setView([30, 0], 2);
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => L.circleMarker([p.coords.latitude, p.coords.longitude], { radius: 7, color: '#fff', fillColor: '#2F6FD6', fillOpacity: 1 }).addTo(mapObj), () => {}, { maximumAge: 600000 });
   }
 
   // ---------- Found a glove ----------
-  function found() {
-    const ideas = S.caption_ideas; let file = null, loc = null, placeInfo = {};
-    view.innerHTML = `<h1>FOUND A GLOVE?</h1><p class="muted sm">Photograph it exactly where it lies. We grab the time and place. 15 seconds.</p>
+  function found(kind = 'found') {
+    const apb = kind === 'lost';
+    const ideas = apb ? S.apb_ideas : S.caption_ideas; let file = null, loc = null, placeInfo = {};
+    view.innerHTML = `<h1>${apb ? 'ALL POINTS BULLETIN' : 'FOUND A GLOVE?'}</h1><p class="muted sm">${apb ? 'Lost a glove? Photograph the one you still have, tell us where you last had both, and every spotter nearby sees it.' : 'Photograph it exactly where it lies. We grab the time and place. 15 seconds.'}</p>
       <form class="form" id="f" style="margin-top:14px">
-        <div class="photo-box" id="pb"><div class="hint"><b>TAP TO PHOTOGRAPH</b>Show the glove and where it is</div><input type="file" accept="image/*" capture="environment" id="photo" required></div>
+        <div class="photo-box" id="pb"><div class="hint"><b>TAP TO PHOTOGRAPH</b>${apb ? 'The surviving glove, so people know what to look for' : 'Show the glove and where it is'}</div><input type="file" accept="image/*" capture="environment" id="photo" required></div>
         <div class="loc wait" id="loc"><span class="dot"></span><span id="locTxt">Finding where you are…</span><button type="button" class="chip" id="locRetry" style="margin-left:auto">Retry</button></div>
-        <div class="field"><label>Caption</label><textarea name="caption" id="cap" maxlength="220" placeholder="Make someone smile"></textarea><div class="row" style="margin-top:6px"><button type="button" class="chip" id="shuffle">✨ Suggest a caption</button></div></div>
+        ${apb ? `<div class="field"><label>Last seen</label><div class="chips" id="when"><button type="button" class="chip on" data-h="0">Today</button><button type="button" class="chip" data-h="24">Yesterday</button><button type="button" class="chip" data-h="96">A few days ago</button><button type="button" class="chip" data-h="240">Last week</button></div></div>
+        <div class="field"><label>Reward (optional)</label><input type="text" id="reward" maxlength="60" placeholder="A beer, a hug, eternal gratitude…" style="padding:12px;border:1px solid #d9d2bd;border-radius:10px;background:#fff;font:inherit;width:100%"></div>` : ''}
+        <div class="field"><label>${apb ? 'The bulletin' : 'Caption'}</label><textarea name="caption" id="cap" maxlength="220" placeholder="${apb ? 'Describe it. Where. When. Why it matters.' : 'Make someone smile'}"></textarea><div class="row" style="margin-top:6px"><button type="button" class="chip" id="shuffle">✨ Suggest a line</button></div></div>
         <div class="field"><label>What kind of glove?</label><div class="chips" id="types">${Object.entries(S.types).map(([k, v], i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-v="${k}">${v}</button>`).join('')}</div></div>
         <div class="field"><label>Colour</label><div class="chips" id="cols">${S.colours.map(c => `<button type="button" class="chip c" data-v="${c}" style="--sw:${c}">${c}</button>`).join('')}</div></div>
         <p class="err" id="err" hidden></p>
-        <button class="btn green" id="go">ADD IT TO THE MAP</button>
+        <button class="btn ${apb ? 'red' : 'green'}" id="go">${apb ? 'PUT OUT THE APB' : 'ADD IT TO THE MAP'}</button>
         <p class="sm muted" style="text-align:center">No account needed. Location shown to others rounded to about 200 m.</p>
       </form>`;
     const pb = $('#pb'), photo = $('#photo');
@@ -99,6 +102,7 @@
     $('#shuffle').onclick = () => { $('#cap').value = ideas[Math.floor(Math.random() * ideas.length)]; };
     $('#types').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; $('#types').querySelectorAll('.chip').forEach(c => c.classList.remove('on')); b.classList.add('on'); };
     $('#cols').onclick = e => { const b = e.target.closest('.chip'); if (b) b.classList.toggle('on'); };
+    if (apb) $('#when').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; $('#when').querySelectorAll('.chip').forEach(c => c.classList.remove('on')); b.classList.add('on'); };
     async function locate() {
       const el = $('#loc'); el.classList.add('wait'); $('#locTxt').textContent = 'Finding where you are…';
       if (!navigator.geolocation) { $('#locTxt').textContent = 'Location unavailable on this device'; return; }
@@ -113,14 +117,15 @@
     $('#locRetry').onclick = locate; locate();
     $('#f').onsubmit = async e => {
       e.preventDefault(); const err = $('#err'); err.hidden = true;
-      if (!file) { err.textContent = 'Add a photo of the glove where you found it.'; err.hidden = false; return; }
-      if (!loc) { err.textContent = 'We need your location to put the glove on the map.'; err.hidden = false; return; }
-      const btn = $('#go'); btn.disabled = true; btn.textContent = 'ADDING…';
+      if (!file) { err.textContent = apb ? 'Add a photo of the glove you still have.' : 'Add a photo of the glove where you found it.'; err.hidden = false; return; }
+      if (!loc) { err.textContent = 'We need your location to put it on the map.'; err.hidden = false; return; }
+      const btn = $('#go'), label = btn.textContent; btn.disabled = true; btn.textContent = apb ? 'SENDING…' : 'ADDING…';
       try {
         const small = await shrink(file, 1600);
-        const s = await OG.submit({ caption: $('#cap').value.trim() || ideas[0], glove_type: $('#types .on').dataset.v, colours: [...$('#cols').querySelectorAll('.on')].map(c => c.dataset.v), lat: loc.lat, lng: loc.lng, ...placeInfo, found_at: new Date().toISOString() }, small);
+        const hoursAgo = apb ? +$('#when .on').dataset.h : 0;
+        const s = await OG.submit({ kind, reward: apb ? $('#reward').value.trim() || null : null, caption: $('#cap').value.trim() || ideas[0], glove_type: $('#types .on').dataset.v, colours: [...$('#cols').querySelectorAll('.on')].map(c => c.dataset.v), lat: loc.lat, lng: loc.lng, ...placeInfo, found_at: new Date(Date.now() - hoursAgo * 3600e3).toISOString() }, small);
         invalidate(); done(s);
-      } catch (ex) { console.error(ex); err.textContent = 'Could not save it: ' + (ex.message || ex); err.hidden = false; btn.disabled = false; btn.textContent = 'ADD IT TO THE MAP'; }
+      } catch (ex) { console.error(ex); err.textContent = 'Could not save it: ' + (ex.message || ex); err.hidden = false; btn.disabled = false; btn.textContent = label; }
     };
   }
   async function shrink(file, max) {
@@ -130,8 +135,9 @@
     return new Promise(r => c.toBlob(b => r(new File([b], 'glove.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.85));
   }
   function done(s) {
-    const text = `${s.caption} #OneGlove @${window.OG_CONFIG.INSTAGRAM} ${shareUrl(s)}`;
-    view.innerHTML = `<div class="done"><img class="mark" src="icon.svg" alt=""><h1>IT'S ON THE MAP</h1><p class="muted">Now make the internet smile.</p>
+    const apb = s.kind === 'lost';
+    const text = `${apb ? 'APB: ' : ''}${s.caption} #OneGlove @${window.OG_CONFIG.INSTAGRAM} ${shareUrl(s)}`;
+    view.innerHTML = `<div class="done"><img class="mark" src="icon.svg" alt=""><h1>${apb ? 'THE APB IS OUT' : "IT'S ON THE MAP"}</h1><p class="muted">${apb ? 'Every spotter nearby can see it. Now share it where you lost it: local groups, the resort, your feed.' : 'Now make the internet smile.'}</p>
       <img src="${esc(s.photo_url)}" alt="" style="border-radius:14px;margin:14px auto;max-width:320px">
       <p><b>${esc(s.caption)}</b></p>
       <div class="share-row" style="justify-content:center">
@@ -150,6 +156,7 @@
   function lost() {
     let center = null, resMap = null;
     view.innerHTML = `<h1>LOST A GLOVE?</h1><p class="muted sm">Tell us where and roughly when. We'll show every glove spotted nearby.</p>
+      <a class="apb-cta" href="#/apb"><b>NOT ON THE MAP YET?</b><span>Put out an All Points Bulletin. Spotters near you see what to look for, and the APB stays live until it comes home.</span><em>POST AN APB →</em></a>
       <form class="form" id="lf" style="margin-top:14px">
         <div class="field"><label>Where</label><div class="row"><input type="text" id="q" placeholder="Town, resort, postcode…" style="flex:1;padding:12px;border:1px solid #d9d2bd;border-radius:10px;background:#fff;font:inherit"><button type="button" class="chip" id="useLoc">📍 Near me</button></div><div class="sm muted" id="qTxt" style="margin-top:6px"></div></div>
         <div class="field"><label>When</label><div class="chips" id="when">${Object.entries(S.when).map(([k, v], i) => `<button type="button" class="chip ${k === 'week' ? 'on' : ''}" data-v="${k}">${v}</button>`).join('')}</div>
@@ -182,13 +189,13 @@
   async function detail(id) {
     const s = (await all()).find(r => r.id === id) || await OG.get(id);
     if (!s) { modalBody.innerHTML = '<div class="empty"><b>NOT FOUND</b>This glove may have gone home.</div>'; modal.hidden = false; return; }
-    const liked = OG.liked(s.id); const text = `${s.caption} #OneGlove`;
+    const liked = OG.liked(s.id); const apb = s.kind === 'lost'; const text = `${apb ? 'APB: ' : ''}${s.caption} #OneGlove`;
     modalBody.innerHTML = `<div class="detail"><img class="main" src="${esc(s.photo_url)}" alt="">
-      <div class="row" style="margin-top:12px;gap:6px"><span class="pill ${s.status}">${s.status === 'live' ? 'Unclaimed' : s.status}</span>${s.source === 'instagram' ? `<span class="pill ig">Instagram</span>` : ''}<span class="pill">${esc(S.types[s.glove_type] || s.glove_type)}</span></div>
+      <div class="row" style="margin-top:12px;gap:6px">${apb ? '<span class="pill apb">APB · Still missing</span>' : `<span class="pill ${s.status}">${s.status === 'live' ? 'Unclaimed' : s.status}</span>`}${s.source === 'instagram' ? `<span class="pill ig">Instagram</span>` : ''}<span class="pill">${esc(S.types[s.glove_type] || s.glove_type)}</span></div>
       <div class="cap">${esc(s.caption)}</div>
-      <dl><dt>Found</dt><dd>${when(s.found_at)} · ${ago(s.found_at)}</dd><dt>Where</dt><dd>${esc(place(s))}<br><span class="sm muted">approximate, within about 200 m</span></dd>${s.colours?.length ? `<dt>Colour</dt><dd>${esc(s.colours.join(', '))}</dd>` : ''}${s.instagram_handle ? `<dt>Spotted by</dt><dd>@${esc(s.instagram_handle)}</dd>` : ''}</dl>
+      <dl><dt>${apb ? 'Last seen' : 'Found'}</dt><dd>${when(s.found_at)} · ${ago(s.found_at)}</dd><dt>Where</dt><dd>${esc(place(s))}<br><span class="sm muted">approximate, within about 200 m</span></dd>${apb && s.reward ? `<dt>Reward</dt><dd>${esc(s.reward)}</dd>` : ''}${s.colours?.length ? `<dt>Colour</dt><dd>${esc(s.colours.join(', '))}</dd>` : ''}${s.instagram_handle ? `<dt>Spotted by</dt><dd>@${esc(s.instagram_handle)}</dd>` : ''}</dl>
       <div class="mini" id="dmap"></div>
-      <div class="actions"><button class="btn sm" id="claim">THAT'S MY GLOVE</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">DIRECTIONS</a></div>
+      <div class="actions">${apb ? `<a class="btn sm" href="#/found">I'VE SEEN IT</a><a class="btn ghost sm" href="#/lost">SEARCH NEARBY</a>` : `<button class="btn sm" id="claim">THAT'S MY GLOVE</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">DIRECTIONS</a>`}</div>
       <div class="share-row"><button class="like ${liked ? 'on' : ''}" id="like">♥ <span>${s.likes_count || 0}</span></button><button id="sh">Share</button><a href="https://wa.me/?text=${encodeURIComponent(text + ' ' + shareUrl(s))}" target="_blank" rel="noopener">WhatsApp</a><button id="rep">Report</button></div>
       <div id="claimBox"></div></div>`;
     modal.hidden = false;
@@ -196,7 +203,7 @@
     $('#like').onclick = async e => { const on = await OG.toggleLike(s.id); e.currentTarget.classList.toggle('on', on); s.likes_count = (s.likes_count || 0) + (on ? 1 : -1); e.currentTarget.querySelector('span').textContent = s.likes_count; };
     $('#sh').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'One Glove', text, url: shareUrl(s) }); } catch {} } else { try { await navigator.clipboard.writeText(shareUrl(s)); toast('Link copied'); } catch {} } };
     $('#rep').onclick = async () => { if (confirm('Report this photo as inappropriate?')) { await OG.report(s.id, 'inappropriate'); toast('Thanks, a human will look at it.'); } };
-    $('#claim').onclick = () => {
+    if ($('#claim')) $('#claim').onclick = () => {
       $('#claimBox').innerHTML = `<form class="form" id="cf" style="margin-top:14px"><div class="field"><label>Tell the finder why it's yours</label><textarea name="m" maxlength="500" required placeholder="Brown leather, torn thumb, lost it Saturday on the gondola…"></textarea></div><button class="btn sm">SEND TO THE FINDER</button><p class="sm muted">Messages go through One Glove. Neither of you sees the other's contact details.</p></form>`;
       $('#cf').onsubmit = async e => { e.preventDefault(); const r = await OG.claim(s.id, new FormData(e.target).get('m'));
         if (r.needAuth) { $('#claimBox').innerHTML = `<div class="form"><p class="sm">Sign in so the finder can reply to you.</p><button class="btn sm" id="siA">Sign in with Apple</button><button class="btn sm ghost" id="siG">Sign in with Google</button><button class="btn sm ghost" id="siE">Email me a link</button></div>`; $('#siA').onclick = () => OG.signIn('apple'); $('#siG').onclick = () => OG.signIn('google'); $('#siE').onclick = () => OG.signIn('email'); return; }
@@ -212,13 +219,13 @@
   }
 
   // ---------- router ----------
-  const routes = { '': home, 'home': home, 'found': found, 'lost': lost, 'map': mapPage, 'community': community, 'admin': admin };
+  const routes = { '': home, 'home': home, 'found': () => found('found'), 'apb': () => found('lost'), 'lost': lost, 'map': mapPage, 'community': community, 'admin': admin };
   async function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [name, arg] = h.split('/');
     if (name === 'g' && arg) { if (!view.innerHTML) await home(); detail(arg); return; }
     modal.hidden = true;
     document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (name || 'home')));
-    fab.classList.toggle('hide', name === 'found' || name === 'map');
+    fab.classList.toggle('hide', name === 'found' || name === 'apb' || name === 'map');
     if (mapObj) { mapObj.remove(); mapObj = null; }
     view.innerHTML = '<p class="muted" style="padding:20px 0">Loading…</p>'; window.scrollTo(0, 0);
     try { await (routes[name] || home)(); } catch (e) { console.error(e); view.innerHTML = `<div class="empty"><b>SOMETHING SLIPPED</b>${esc(e.message || e)}</div>`; }

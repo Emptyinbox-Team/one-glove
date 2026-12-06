@@ -3,3 +3,4 @@ Secrets.xcconfig
 xcuserdata/
 DerivedData/
 .build/
+OneGlove/Info.plist

@@ -1,111 +1,153 @@
 import Foundation
 
-enum Kind: String, Codable, CaseIterable { case lost, found }
-enum Hand: String, Codable, CaseIterable { case L, R
-    var label: String { self == .L ? "Left" : "Right" }
-}
-enum GloveType: String, Codable, CaseIterable { case glove, mitten }
-enum PostStatus: String, Codable { case open, matched, reunited, archived }
-
-struct Post: Codable, Identifiable, Hashable {
-    var id: UUID
-    var caseNumber: String?
-    var kind: Kind
-    var status: PostStatus
-    var hand: Hand?
-    var type: GloveType
-    var colours: [String]
-    var material: String?
-    var isChild: Bool
-    var photoPath: String
-    var lat: Double?
-    var lng: Double?
-    var place: String?
-    var city: String?
-    var seenAt: Date
-    var radiusM: Int?
-    var note: String?
-    var ownerId: UUID?
-    var createdAt: Date?
-
-    enum CodingKeys: String, CodingKey {
-        case id, kind, status, hand, type, colours, material, lat, lng, place, city, note
-        case caseNumber = "case_number", isChild = "is_child", photoPath = "photo_path"
-        case seenAt = "seen_at", radiusM = "radius_m", ownerId = "owner_id", createdAt = "created_at"
+enum GloveType: String, Codable, CaseIterable, Identifiable {
+    case glove, mitten, ski, leather, knit, work, kids, other
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .glove: "Glove"; case .mitten: "Mitten"; case .ski: "Ski glove"; case .leather: "Leather"
+        case .knit: "Knitted"; case .work: "Work glove"; case .kids: "Kids'"; case .other: "Other"
+        }
     }
-
-    var photoURL: URL { try! supabase.storage.from("photos").getPublicURL(path: photoPath) }
-    var daysSingle: Int { max(0, Calendar.current.dateComponents([.day], from: seenAt, to: .now).day ?? 0) }
-    var title: String { "\(colours.first?.capitalized ?? "") \(material ?? "") \(type.rawValue)".trimmingCharacters(in: .whitespaces) }
 }
 
-/// Insert payload: only what the client knows. Triggers fill case_number and geography.
-struct NewPost: Encodable {
+enum SightingStatus: String, Codable { case pending, live, claimed, reunited, archived, hidden }
+enum Kind: String, Codable { case found, lost }   // lost = APB (All Points Bulletin)
+
+/// A row of the public `og_wall` view (location already fuzzed to ~100 m server-side).
+struct Sighting: Codable, Identifiable, Hashable {
+    var id: UUID
     var kind: Kind
-    var hand: Hand?
-    var type: GloveType
-    var colours: [String]
-    var material: String?
-    var isChild: Bool
+    var reward: String?
     var photoPath: String
-    var embedding: String?          // "[0.1,0.2,...]" for pgvector
+    var caption: String
+    var gloveType: GloveType
+    var colours: [String]
     var lat: Double
     var lng: Double
     var place: String?
     var city: String?
-    var seenAt: Date
-    var radiusM: Int?
-    var note: String?
-    var ownerId: UUID?
+    var country: String?
+    var foundAt: Date
+    var status: SightingStatus
+    var source: String?
+    var instagramUrl: String?
+    var instagramHandle: String?
+    var likesCount: Int
+    var isGloveOfDay: String?
+    var distanceM: Int?          // only from og_search
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, reward, caption, colours, lat, lng, place, city, country, status, source
+        case photoPath = "photo_path", gloveType = "glove_type", foundAt = "found_at"
+        case instagramUrl = "instagram_url", instagramHandle = "instagram_handle"
+        case likesCount = "likes_count", isGloveOfDay = "is_glove_of_day", distanceM = "distance_m"
+    }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        kind = Kind(rawValue: try c.decodeIfPresent(String.self, forKey: .kind) ?? "found") ?? .found
+        reward = try c.decodeIfPresent(String.self, forKey: .reward)
+        photoPath = try c.decode(String.self, forKey: .photoPath)
+        caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
+        gloveType = GloveType(rawValue: try c.decodeIfPresent(String.self, forKey: .gloveType) ?? "glove") ?? .other
+        colours = try c.decodeIfPresent([String].self, forKey: .colours) ?? []
+        lat = try c.decode(Double.self, forKey: .lat)
+        lng = try c.decode(Double.self, forKey: .lng)
+        place = try c.decodeIfPresent(String.self, forKey: .place)
+        city = try c.decodeIfPresent(String.self, forKey: .city)
+        country = try c.decodeIfPresent(String.self, forKey: .country)
+        foundAt = try c.decode(Date.self, forKey: .foundAt)
+        status = SightingStatus(rawValue: try c.decodeIfPresent(String.self, forKey: .status) ?? "live") ?? .live
+        source = try c.decodeIfPresent(String.self, forKey: .source)
+        instagramUrl = try c.decodeIfPresent(String.self, forKey: .instagramUrl)
+        instagramHandle = try c.decodeIfPresent(String.self, forKey: .instagramHandle)
+        likesCount = try c.decodeIfPresent(Int.self, forKey: .likesCount) ?? 0
+        isGloveOfDay = try c.decodeIfPresent(String.self, forKey: .isGloveOfDay)
+        distanceM = try c.decodeIfPresent(Int.self, forKey: .distanceM)
+    }
+
+    /// Local construction right after a successful post (no round trip).
+    init(new n: NewSighting) {
+        id = n.id; kind = n.kind; reward = n.reward; photoPath = n.photoPath; caption = n.caption; gloveType = n.gloveType; colours = n.colours
+        lat = n.lat; lng = n.lng; place = n.place; city = n.city; country = n.country; foundAt = n.foundAt
+        status = .live; source = "app"; instagramUrl = nil; instagramHandle = nil; likesCount = 0; isGloveOfDay = nil; distanceM = nil
+    }
+
+    var photoURL: URL? {
+        if photoPath.hasPrefix("demo/") { return nil }   // demo rows render the placeholder art
+        return try? supabase.storage.from("og-photos").getPublicURL(path: photoPath)
+    }
+    var demoIndex: Int? { photoPath.hasPrefix("demo/") ? Int(photoPath.dropFirst(10).prefix(2)) : nil }
+    var placeLine: String { [place, city, country.map(flag)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    var shareURL: URL { URL(string: Config.shareBase + id.uuidString.lowercased())! }
+}
+
+/// Insert payload for `og_sightings`. The id is minted on the client because anon has no select policy on the table.
+struct NewSighting: Encodable {
+    var id = UUID()
+    var kind: Kind = .found
+    var reward: String?
+    var photoPath: String
+    var caption: String
+    var gloveType: GloveType
+    var colours: [String]
+    var lat: Double
+    var lng: Double
+    var place: String?
+    var city: String?
+    var country: String?
+    var foundAt = Date()
     var deviceId: String
+    var ownerId: UUID?
+    var embedding: String?
+    var status = "live"
+    var source = "app"
     enum CodingKeys: String, CodingKey {
-        case kind, hand, type, colours, material, embedding, lat, lng, place, city, note
-        case isChild = "is_child", photoPath = "photo_path", seenAt = "seen_at", radiusM = "radius_m", ownerId = "owner_id", deviceId = "device_id"
+        case id, kind, reward, caption, colours, lat, lng, place, city, country, embedding, status, source
+        case photoPath = "photo_path", gloveType = "glove_type", foundAt = "found_at", deviceId = "device_id", ownerId = "owner_id"
     }
 }
 
-struct Match: Codable, Identifiable, Hashable {
-    var id: UUID
-    var lostPostId: UUID
-    var foundPostId: UUID
-    var score: Double
-    var lostConfirmed: Bool
-    var foundConfirmed: Bool
-    var rejectedBy: UUID?
-    var createdAt: Date
-    enum CodingKeys: String, CodingKey {
-        case id, score
-        case lostPostId = "lost_post_id", foundPostId = "found_post_id"
-        case lostConfirmed = "lost_confirmed", foundConfirmed = "found_confirmed", rejectedBy = "rejected_by", createdAt = "created_at"
-    }
-    var bothConfirmed: Bool { lostConfirmed && foundConfirmed }
-}
-
-struct Message: Codable, Identifiable, Hashable {
-    var id: UUID
-    var matchId: UUID
-    var senderId: UUID
-    var body: String
-    var createdAt: Date
-    enum CodingKeys: String, CodingKey { case id, body; case matchId = "match_id", senderId = "sender_id", createdAt = "created_at" }
-}
-
-struct Reunion: Codable, Identifiable, Hashable {
-    var id: UUID
-    var matchId: UUID
-    var daysApart: Int
-    var distanceM: Int
-    var reunitedAt: Date
-    enum CodingKeys: String, CodingKey { case id; case matchId = "match_id", daysApart = "days_apart", distanceM = "distance_m", reunitedAt = "reunited_at" }
+struct Stats: Codable {
+    struct Country: Codable, Identifiable { var country: String; var n: Int; var id: String { country } }
+    var sightings: Int
+    var apbs: Int?
+    var countries: Int
+    var reunited: Int
+    var byCountry: [Country]
+    enum CodingKeys: String, CodingKey { case sightings, apbs, countries, reunited; case byCountry = "by_country" }
+    static let empty = Stats(sightings: 0, apbs: 0, countries: 0, reunited: 0, byCountry: [])
 }
 
 struct Profile: Codable, Identifiable, Hashable {
     var id: UUID
-    var handle: String
-    var rank: String
+    var displayName: String
     var reunionsCount: Int
-    enum CodingKeys: String, CodingKey { case id, handle, rank; case reunionsCount = "reunions_count" }
+    var isAdmin: Bool
+    enum CodingKeys: String, CodingKey { case id; case displayName = "display_name", reunionsCount = "reunions_count", isAdmin = "is_admin" }
 }
 
-let colourOptions = ["black", "brown", "tan", "grey", "white", "cream", "navy", "blue", "red", "orange", "pink", "green", "yellow", "purple"]
-let materialOptions = ["leather", "wool", "synthetic", "fleece", "knit"]
+let apbIdeas = [
+    "Lost its partner. Reward: my undying gratitude.", "One glove at home, crying. Have you seen its twin?", "Missing: right hand. Last seen living its best life.",
+    "Lost on the mountain. The left one refuses to go out alone.", "Dropped somewhere between hot chocolate and the gondola.", "If found, please return. It has a family."
+]
+
+let colourOptions = ["black", "brown", "tan", "grey", "white", "navy", "blue", "red", "orange", "pink", "green", "yellow", "purple"]
+
+let captionIdeas = [
+    "Left behind. Waiting for my other half.", "Last seen enjoying après-ski.", "One glove. No plans. Just chilling.",
+    "Relationship status: it's complicated.", "Currently looking for a new owner.", "Abandoned on the slopes. Send help.",
+    "Living its best single life.", "Has seen things. Won't say what.", "Waving at strangers since this morning.",
+    "Lost its better half. Open to offers.", "Five fingers, zero plans.", "Still here. Still fabulous."
+]
+
+func flag(_ iso: String) -> String {
+    iso.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value).map(String.init) }.joined()
+}
+
+func ago(_ d: Date) -> String {
+    let f = RelativeDateTimeFormatter(); f.unitsStyle = .short
+    return f.localizedString(for: d, relativeTo: .now)
+}

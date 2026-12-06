@@ -1,148 +1,150 @@
 import SwiftUI
-import AuthenticationServices
+
+/// One in-memory copy of the public wall, shared by every tab.
+@Observable
+final class WallStore {
+    var sightings: [Sighting] = []
+    var stats: Stats = .empty
+    var loaded = false
+    var error: String?
+
+    func load() async {
+        do {
+            async let w = API.wall()
+            async let s = API.stats()
+            sightings = try await w; stats = (try? await s) ?? stats; error = nil
+        } catch { self.error = "Can't reach the glove network. \(error.localizedDescription)" }
+        loaded = true
+    }
+    func insert(_ s: Sighting) { sightings.insert(s, at: 0); stats.sightings += 1 }
+    func update(_ s: Sighting) { if let i = sightings.firstIndex(where: { $0.id == s.id }) { sightings[i] = s } }
+    var gloveOfDay: Sighting? { sightings.first { $0.isGloveOfDay != nil } ?? sightings.first }
+}
+
+enum Tab: Hashable { case home, map, gloves, lost }
 
 struct RootView: View {
-    @Environment(SessionStore.self) private var session
     @Environment(LocationService.self) private var location
-    @State private var showReport = false
-    @State private var showCase = false
+    @State private var wall = WallStore()
+    @State private var tab: Tab = .home
+    @State private var showFound = false
+    @State private var selected: Sighting?
 
     var body: some View {
-        TabView {
-            NavigationStack { WallView() }
-                .tabItem { Label("The Wall", systemImage: "square.grid.2x2") }
-            NavigationStack { MatchesView() }
-                .tabItem { Label("Matches", systemImage: "hand.wave") }
-            NavigationStack { MeView() }
-                .tabItem { Label("Me", systemImage: "person.badge.shield.checkmark") }
+        TabView(selection: $tab) {
+            NavigationStack { HomeView(tab: $tab, showFound: $showFound, selected: $selected) }
+                .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
+            NavigationStack { MapScreen(selected: $selected) }
+                .tabItem { Label("Map", systemImage: "map") }.tag(Tab.map)
+            NavigationStack { CommunityView(selected: $selected) }
+                .tabItem { Label("Gloves", systemImage: "hand.wave") }.tag(Tab.gloves)
+            NavigationStack { LostView(selected: $selected) }
+                .tabItem { Label("Lost?", systemImage: "magnifyingglass") }.tag(Tab.lost)
         }
+        .environment(wall)
         .screen()
+        .overlay(alignment: .bottomTrailing) {
+            if tab != .lost {
+                Button { showFound = true } label: {
+                    Label("Found a glove", systemImage: "plus").font(Theme.display(20)).tracking(1)
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .background(Theme.gold).foregroundStyle(Theme.black).clipShape(Capsule())
+                        .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
+                }
+                .padding(.trailing, 16).padding(.bottom, 62)
+            }
+        }
+        .sheet(isPresented: $showFound) { FoundFlowView() }
+        .sheet(item: $selected) { s in DetailView(sighting: s) }
+        .task { await wall.load() }
         .onAppear { location.request() }
     }
 }
 
-// MARK: - Wall
+// MARK: - Home
 
-struct WallView: View {
-    @Environment(LocationService.self) private var location
-    @State private var posts: [Post] = []
-    @State private var filter: Kind? = nil
-    @State private var loading = true
-    @State private var showReport = false
-    @State private var showCase = false
+struct HomeView: View {
+    @Environment(WallStore.self) private var wall
+    @Binding var tab: Tab
+    @Binding var showFound: Bool
+    @Binding var selected: Sighting?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                HStack(spacing: 8) {
-                    FilterPill(title: "All", on: filter == nil) { filter = nil }
-                    FilterPill(title: "Lost", on: filter == .lost) { filter = .lost }
-                    FilterPill(title: "Found", on: filter == .found) { filter = .found }
-                    Spacer()
-                    if let p = location.placemark { Text(p).font(Theme.body(12)).foregroundStyle(Theme.creamDim) }
+            VStack(alignment: .leading, spacing: 24) {
+                hero
+                if let god = wall.gloveOfDay {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "Glove of the day", link: "All gloves") { tab = .gloves }
+                        Button { selected = god } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                SightingPhoto(s: god).frame(height: 240).clipped()
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(god.caption).font(Theme.body(17, weight: .semibold))
+                                    Text("\(god.placeLine) · \(ago(god.foundAt))").font(Theme.body(13)).foregroundStyle(Theme.creamDim)
+                                    Text("SPONSOR SLOT AVAILABLE").font(Theme.body(10, weight: .semibold)).tracking(1.5).foregroundStyle(Theme.gold)
+                                }.padding(14)
+                            }.background(Theme.card).clipShape(RoundedRectangle(cornerRadius: 16))
+                        }.buttonStyle(.plain)
+                    }
                 }
-                if loading { ProgressView().tint(Theme.gold).frame(maxWidth: .infinity).padding(40) }
-                else if posts.isEmpty { Text("No gloves nearby yet. Be the first witness.").font(Theme.body()).foregroundStyle(Theme.creamDim).padding(.vertical, 40) }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    ForEach(posts) { p in NavigationLink(value: p) { PostCard(post: p) } }
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Latest sightings", link: "See all") { tab = .gloves }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(wall.sightings.prefix(8)) { s in
+                                Button { selected = s } label: { SightingCard(s: s).frame(width: 170) }.buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "The world", link: "Open map") { tab = .map }
+                    HStack(spacing: 10) {
+                        Stat(n: wall.stats.sightings, label: "Gloves"); Stat(n: wall.stats.countries, label: "Countries"); Stat(n: wall.stats.reunited, label: "Reunited")
+                    }
+                }
+                if let e = wall.error { Text(e).font(Theme.body(13)).foregroundStyle(Theme.red) }
             }
-            .padding(16)
+            .padding(16).padding(.bottom, 80)
         }
         .screen()
-        .navigationDestination(for: Post.self) { CaseFileView(post: $0) }
-        .safeAreaInset(edge: .bottom) {
+        .refreshable { await wall.load() }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var hero: some View {
+        VStack(spacing: 14) {
+            HStack { GloveMark(size: 44); Text("ONE GLOVE").font(Theme.display(40)).tracking(3).foregroundStyle(Theme.gold); Spacer() }
+            Text("LET'S GET TOGETHER AND REUNITE").font(Theme.display(20)).tracking(3).foregroundStyle(Theme.gold).frame(maxWidth: .infinity)
             HStack(spacing: 10) {
-                Button("I found a glove") { showReport = true }.buttonStyle(PrimaryButton())
-                Button("I lost one") { showCase = true }.buttonStyle(PrimaryButton())
-            }.padding(16).background(Theme.black.opacity(0.95))
-        }
-        .sheet(isPresented: $showReport) { PostFlowView(kind: .found) }
-        .sheet(isPresented: $showCase) { PostFlowView(kind: .lost) }
-        .task(id: "\(filter?.rawValue ?? "all")-\(location.current?.coordinate.latitude ?? 0)") { await load() }
-        .refreshable { await load() }
-    }
-
-    private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("ONE GLOVE").font(Theme.display(44)).tracking(3).foregroundStyle(Theme.gold)
-                Text("Let's get together and reunite").font(Theme.body(13, weight: .medium)).tracking(1).foregroundStyle(Theme.creamDim)
+                BigButton(title: "FOUND A GLOVE?", sub: "Photograph it where it lies", color: Theme.green) { showFound = true }
+                BigButton(title: "LOST A GLOVE?", sub: "Find it here", color: Theme.red) { tab = .lost }
             }
-            Spacer()
-            GloveMark(size: 56)
         }
-    }
-
-    private func load() async {
-        loading = posts.isEmpty
-        posts = (try? await API.wall(near: location.current?.coordinate.latitude, lng: location.current?.coordinate.longitude, kind: filter)) ?? []
-        loading = false
     }
 }
 
-struct FilterPill: View {
-    let title: String; let on: Bool; let action: () -> Void
+struct BigButton: View {
+    let title: String; let sub: String; let color: Color; let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title.uppercased()).font(Theme.body(12, weight: .semibold)).tracking(1.2)
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(on ? Theme.gold : .clear).foregroundStyle(on ? Theme.black : Theme.cream)
-                .overlay(Rectangle().stroke(Theme.cream.opacity(on ? 0 : 0.4), lineWidth: 1))
+            VStack(spacing: 4) {
+                Text(title).font(Theme.display(26)).tracking(1)
+                Text(sub).font(Theme.body(12)).opacity(0.9)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 18).padding(.horizontal, 8)
+            .background(color).foregroundStyle(.white).clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 }
 
-struct PostCard: View {
-    let post: Post
+struct Stat: View {
+    let n: Int; let label: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            AsyncImage(url: post.photoURL) { img in img.resizable().scaledToFill() } placeholder: { Theme.card }
-                .frame(height: 150).clipped()
-                .overlay(alignment: .topLeading) { Chip(text: post.kind.rawValue, color: post.kind == .lost ? Theme.red : Theme.green).padding(8).background(Theme.black.opacity(0.6)) }
-            Text(post.title.isEmpty ? post.type.rawValue.capitalized : post.title).font(Theme.body(14, weight: .semibold)).lineLimit(1)
-            HStack {
-                Text(post.city ?? "").font(Theme.body(12)).foregroundStyle(Theme.creamDim).lineLimit(1)
-                Spacer()
-                Text("\(post.daysSingle)d single").font(Theme.body(12, weight: .medium)).foregroundStyle(Theme.gold)
-            }
-        }
-        .padding(8).background(Theme.card)
-    }
-}
-
-// MARK: - Me
-
-struct MeView: View {
-    @Environment(SessionStore.self) private var session
-    @State private var mine: [Post] = []
-
-    var body: some View {
-        List {
-            if let p = session.profile {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(p.handle).font(Theme.display(30)).foregroundStyle(Theme.gold)
-                        Text("\(p.rank) · \(p.reunionsCount) reunions").font(Theme.body(14)).foregroundStyle(Theme.creamDim)
-                    }
-                    Button("Sign out") { Task { await session.signOut() } }.font(Theme.body(14))
-                }.listRowBackground(Theme.card)
-                Section("My cases and reports") {
-                    ForEach(mine) { p in NavigationLink(value: p) { HStack { Chip(text: p.kind.rawValue); Text(p.caseNumber ?? ""); Spacer(); Text(p.status.rawValue).foregroundStyle(Theme.creamDim) }.font(Theme.body(14)) } }
-                }.listRowBackground(Theme.card)
-            } else {
-                Section {
-                    Text("Sign in to confirm matches, chat with finders and earn your detective rank. Posting a found glove never needs an account.")
-                        .font(Theme.body(14)).foregroundStyle(Theme.creamDim)
-                    SignInWithAppleButton(.signIn) { session.prepareRequest($0) } onCompletion: { r in Task { await session.complete(r) } }
-                        .signInWithAppleButtonStyle(.white).frame(height: 48)
-                }.listRowBackground(Theme.card)
-            }
-        }
-        .scrollContentBackground(.hidden).screen()
-        .navigationTitle("Detective").navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Post.self) { CaseFileView(post: $0) }
-        .task(id: session.userId) { if let u = session.userId { mine = (try? await API.myPosts(owner: u)) ?? [] } }
+        VStack(spacing: 2) {
+            Text("\(n)").font(Theme.display(34)).foregroundStyle(Theme.gold)
+            Text(label.uppercased()).font(Theme.body(10, weight: .semibold)).tracking(1.5).foregroundStyle(Theme.creamDim)
+        }.frame(maxWidth: .infinity).padding(.vertical, 12).background(Theme.card).clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
