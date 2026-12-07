@@ -17,14 +17,14 @@ Prepared 2026-12-07. Paste these into App Store Connect. Screenshots are in `sto
 | Version / build | 1.0.0 (1) |
 | Devices | iPhone only, iOS 17 or later |
 
-## URLs (live once the repo is pushed)
+## URLs
 
-- Privacy Policy: https://emptyinbox-team.github.io/one-glove/privacy.html
-- Support: https://emptyinbox-team.github.io/one-glove/support.html
-- Marketing: https://emptyinbox-team.github.io/one-glove/
-- Terms of Use (put in the description or the EULA field): https://emptyinbox-team.github.io/one-glove/terms.html
+- Privacy Policy: https://oneglove.cloud/privacy.html
+- Support: https://oneglove.cloud/support.html
+- Marketing: https://oneglove.cloud/
+- Terms of Use (put in the description or the EULA field): https://oneglove.cloud/terms.html
 
-Swap all four for oneglove.app when the domain is live. The app reads the same base URL from `Config.site` in `OneGloveApp.swift`.
+The app reads the same base URL from `Config.site` in `OneGloveApp.swift`.
 
 ## Subtitle (29 of 30)
 
@@ -61,7 +61,7 @@ Exact locations are never shown. The world sees a glove to about 100 metres. No 
 
 One Glove is free. Mittens count.
 
-Terms of Use: https://emptyinbox-team.github.io/one-glove/terms.html
+Terms of Use: https://oneglove.cloud/terms.html
 
 ## Keywords (97 of 100)
 

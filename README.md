@@ -5,8 +5,8 @@ A missing-persons bureau for gloves. Post a lost glove or a found glove, get mat
 ## Start here
 - **Product brief** — `docs/brief.md`
 - **Walkthrough deck** — open `docs/walkthrough.html` in a browser (arrow keys to advance)
-- **Live MVP (web app)** — https://emptyinbox-team.github.io/one-glove/ (source: `web/`, served from `docs/`). Demo mode until `config.js` has Supabase values.
-- **Brand vote (closed)** — https://emptyinbox-team.github.io/one-glove/vote/
+- **Live MVP (web app)** — https://oneglove.cloud/ (source: `web/`, served from `docs/`). Demo mode until `config.js` has Supabase values.
+- **Brand vote (closed)** — https://oneglove.cloud/vote/
 - **Master Plan v2** — capture-first reframe: architecture, Instagram reality, safeguarding, commercial hooks (living doc in the One Glove Claude project)
 - **iOS app (v0.1, native, parked)** — `ios/` (SwiftUI; superseded by the web app for v1, kept for a native shell later)
 - **Backend** — `supabase/` schema, RLS, matching RPCs + 20-case demo seed (`supabase/README.md`)

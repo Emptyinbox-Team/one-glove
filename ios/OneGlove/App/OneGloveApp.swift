@@ -28,7 +28,7 @@ enum Config {
     static var supabaseKey: String {
         Bundle.main.object(forInfoDictionaryKey: "SUPABASE_ANON_KEY") as? String ?? ""
     }
-    static let site = URL(string: "https://emptyinbox-team.github.io/one-glove/")!   // ponytail: swap for https://oneglove.app/ when the domain is live
+    static let site = URL(string: "https://oneglove.cloud/")!
     static let terms = site.appending(path: "terms.html"), privacy = site.appending(path: "privacy.html"), support = site.appending(path: "support.html")
     static let shareBase = site.absoluteString + "app/#/g/"   // the web app lives under app/; the site root is the marketing page
 }

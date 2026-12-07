@@ -29,7 +29,7 @@ targets:
       properties:
         com.apple.developer.applesignin: [Default]
         com.apple.developer.associated-domains:
-          - applinks:oneglove.app
+          - applinks:oneglove.cloud
     info:
       path: OneGlove/Info.plist
       properties:

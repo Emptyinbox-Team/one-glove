@@ -8,7 +8,7 @@ import java.time.OffsetDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val SITE = "https://emptyinbox-team.github.io/one-glove/"   // ponytail: swap for https://oneglove.app/ when the domain is live
+const val SITE = "https://oneglove.cloud/"
 const val SHARE_BASE = SITE + "app/#/g/"   // the web app lives under app/; the site root is the marketing page
 
 /** coerceInputValues: a null caption falls back to the default. encodeDefaults: status and source must be sent for the insert policy. */

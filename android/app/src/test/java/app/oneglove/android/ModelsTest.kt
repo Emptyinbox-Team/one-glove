@@ -42,7 +42,7 @@ class ModelsTest {
 
     @Test fun shareTextMatchesIos() {
         val s = Sighting(id = "ABCDEF12-0000-0000-0000-000000000000", photoPath = "demo/demo-01.svg", caption = "Still here.", lat = 0.0, lng = 0.0, foundAt = "2026-12-06T15:47:16.251407+00:00")
-        assertEquals("Still here. #OneGlove @oneglove https://emptyinbox-team.github.io/one-glove/app/#/g/abcdef12-0000-0000-0000-000000000000", shareText(s))
+        assertEquals("Still here. #OneGlove @oneglove https://oneglove.cloud/app/#/g/abcdef12-0000-0000-0000-000000000000", shareText(s))
         assertEquals("APB: Still here. #OneGlove @oneglove ${s.shareUrl}", shareText(s.copy(kind = "lost")))
     }
 }
