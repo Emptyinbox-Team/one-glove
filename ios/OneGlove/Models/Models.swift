@@ -36,9 +36,10 @@ struct Sighting: Codable, Identifiable, Hashable {
     var likesCount: Int
     var isGloveOfDay: String?
     var distanceM: Int?          // only from og_search
+    var poster: String?          // og_wall only: anonymous hash of who posted, so a reader can block them
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, reward, caption, colours, lat, lng, place, city, country, status, source
+        case id, kind, reward, caption, colours, lat, lng, place, city, country, status, source, poster
         case photoPath = "photo_path", gloveType = "glove_type", foundAt = "found_at"
         case instagramUrl = "instagram_url", instagramHandle = "instagram_handle"
         case likesCount = "likes_count", isGloveOfDay = "is_glove_of_day", distanceM = "distance_m"
@@ -66,6 +67,7 @@ struct Sighting: Codable, Identifiable, Hashable {
         likesCount = try c.decodeIfPresent(Int.self, forKey: .likesCount) ?? 0
         isGloveOfDay = try c.decodeIfPresent(String.self, forKey: .isGloveOfDay)
         distanceM = try c.decodeIfPresent(Int.self, forKey: .distanceM)
+        poster = try c.decodeIfPresent(String.self, forKey: .poster)
     }
 
     /// Local construction right after a successful post (no round trip).

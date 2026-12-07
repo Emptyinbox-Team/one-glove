@@ -11,6 +11,7 @@ struct DetailView: View {
     @State private var claimMessage = "I think that's mine! I lost it around there."
     @State private var toast: String?
     @State private var showFound = false
+    @State private var showReport = false
     private var apb: Bool { sighting.kind == .lost }
 
     var body: some View {
@@ -42,7 +43,7 @@ struct DetailView: View {
                         ActionButton(icon: session.liked.contains(sighting.id.uuidString) ? "heart.fill" : "heart", text: "\(sighting.likesCount)") { Task { await like() } }
                         SharePosterButton(s: sighting, title: "Share", compact: true)
                         ActionButton(icon: "arrow.triangle.turn.up.right.diamond", text: "Directions") { directions() }
-                        ActionButton(icon: "flag", text: "Report") { Task { await report() } }
+                        ActionButton(icon: "flag", text: "Report") { showReport = true }
                     }
                 }.padding(16)
             }
@@ -51,6 +52,10 @@ struct DetailView: View {
             .sheet(isPresented: $showClaim) { ClaimSheet(sighting: sighting, message: $claimMessage) { toast = $0 } }
             .sheet(isPresented: $showFound) { FoundFlowView() }
             .toast($toast)
+            .confirmationDialog("Something wrong with this post?", isPresented: $showReport, titleVisibility: .visible) {
+                Button("Report this post", role: .destructive) { Task { await report() } }
+                Button("Block this poster", role: .destructive) { wall.hide(sighting, poster: true); dismiss() }
+            } message: { Text("A reported post is hidden from you straight away and reviewed. Blocking hides everything this poster shares.") }
         }
         .presentationBackground(Theme.black)
     }
@@ -71,7 +76,7 @@ struct DetailView: View {
     }
     private func report() async {
         try? await API.report(sighting.id, reporter: session.liker, reason: "inappropriate")
-        withAnimation { toast = "Reported. Thanks for keeping it clean." }
+        wall.hide(sighting); dismiss()
     }
     private func directions() {
         let item = MKMapItem(placemark: MKPlacemark(coordinate: coord)); item.name = "Glove"

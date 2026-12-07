@@ -8,6 +8,9 @@ struct FoundFlowView: View {
     @Environment(SessionStore.self) private var session
     @Environment(LocationService.self) private var location
     @Environment(WallStore.self) private var wall
+    @Environment(\.openURL) private var openURL
+    @AppStorage("agreedTerms") private var agreedTerms = false
+    @State private var showTerms = false
 
     @State private var image: UIImage?
     @State private var pickerItem: PhotosPickerItem?
@@ -79,7 +82,7 @@ struct FoundFlowView: View {
                 }
 
                 if let error { Text(error).foregroundStyle(Theme.red).font(Theme.body(13)) }
-                Button(busy ? "Posting…" : (apb ? "Put out the APB" : "Post it")) { Task { await submit() } }
+                Button(busy ? "Posting…" : (apb ? "Put out the APB" : "Post it")) { if agreedTerms { Task { await submit() } } else { showTerms = true } }
                     .buttonStyle(PrimaryButton()).clipShape(RoundedRectangle(cornerRadius: 14))
                     .disabled(busy || image == nil || location.current == nil)
                 Text("Exact location is kept private. The world sees it to about 100 m.").font(Theme.body(12)).foregroundStyle(Theme.creamDim)
@@ -90,6 +93,11 @@ struct FoundFlowView: View {
         .fullScreenCover(isPresented: $showCamera) { CameraView { image = $0 } }
         .onChange(of: pickerItem) { _, item in Task { if let d = try? await item?.loadTransferable(type: Data.self) { image = UIImage(data: d) } } }
         .onAppear { location.request() }
+        .alert("One rule: gloves only", isPresented: $showTerms) {
+            Button("Agree and post") { agreedTerms = true; Task { await submit() } }
+            Button("Read the terms") { openURL(Config.terms) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("No offensive, abusive or private content, and no recognisable people without their OK. Posts that break the Terms of Use are removed and the poster is blocked.") }
     }
 
     private func submit() async {

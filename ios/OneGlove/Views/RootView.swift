@@ -12,12 +12,21 @@ final class WallStore {
         do {
             async let w = API.wall()
             async let s = API.stats()
-            sightings = try await w; stats = (try? await s) ?? stats; error = nil
+            sightings = (try await w).filter { !isHidden($0) }; stats = (try? await s) ?? stats; error = nil
         } catch { self.error = "Can't reach the glove network. \(error.localizedDescription)" }
         loaded = true
     }
     func insert(_ s: Sighting) { sightings.insert(s, at: 0); stats.sightings += 1 }
     func update(_ s: Sighting) { if let i = sightings.firstIndex(where: { $0.id == s.id }) { sightings[i] = s } }
+    // Reader-side moderation: a reported post or a blocked poster disappears from this device at once.
+    private var hidden = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? [])
+    func isHidden(_ s: Sighting) -> Bool { hidden.contains(s.id.uuidString) || s.poster.map(hidden.contains) == true }
+    func hide(_ s: Sighting, poster: Bool = false) {
+        hidden.insert(s.id.uuidString)
+        if poster, let p = s.poster { hidden.insert(p) }
+        UserDefaults.standard.set(Array(hidden), forKey: "hidden")
+        sightings.removeAll { isHidden($0) }
+    }
     var gloveOfDay: Sighting? { sightings.first { $0.isGloveOfDay != nil } ?? sightings.first }
 }
 
@@ -56,8 +65,17 @@ struct RootView: View {
         .sheet(isPresented: $showFound) { FoundFlowView() }
         .sheet(item: $selected) { s in DetailView(sighting: s) }
         .environment(wall)   // after the sheets: sheet content only inherits environment set outside the .sheet modifier
-        .task { await wall.load() }
+        .task { await wall.load(); debugLaunch() }
         .onAppear { location.request() }
+    }
+
+    /// Screenshot runs: launch with `-ogTab map|gloves|lost` or `-ogOpen found|detail` (launch arguments land in UserDefaults).
+    private func debugLaunch() {
+        #if DEBUG
+        let d = UserDefaults.standard
+        switch d.string(forKey: "ogTab") { case "map": tab = .map; case "gloves": tab = .gloves; case "lost": tab = .lost; default: break }
+        switch d.string(forKey: "ogOpen") { case "found": showFound = true; case "detail": selected = wall.gloveOfDay; default: break }
+        #endif
     }
 }
 
@@ -105,6 +123,7 @@ struct HomeView: View {
                     }
                 }
                 if let e = wall.error { Text(e).font(Theme.body(13)).foregroundStyle(Theme.red) }
+                AboutFooter()
             }
             .padding(16).padding(.bottom, 80)
         }
@@ -122,6 +141,32 @@ struct HomeView: View {
                 BigButton(title: "LOST A GLOVE?", sub: "Find it here", color: Theme.red) { tab = .lost }
             }
         }
+    }
+}
+
+/// Legal links, plus sign-out and account deletion once someone has signed in to claim a glove.
+struct AboutFooter: View {
+    @Environment(SessionStore.self) private var session
+    @State private var confirmDelete = false
+    @State private var error: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 18) { Link("Terms", destination: Config.terms); Link("Privacy", destination: Config.privacy); Link("Support", destination: Config.support) }
+            if session.userId != nil {
+                HStack(spacing: 18) {
+                    Button("Sign out") { Task { await session.signOut() } }
+                    Button("Delete account") { confirmDelete = true }.foregroundStyle(Theme.red)
+                }
+            }
+            if let error { Text(error).foregroundStyle(Theme.red) }
+        }
+        .font(Theme.body(13)).foregroundStyle(Theme.creamDim)
+        .alert("Delete your account?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                Task { do { try await session.deleteAccount() } catch { self.error = "Couldn't delete: \(error.localizedDescription)" } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This removes your sign-in, profile, claims and messages for good. Gloves you posted stay on the map with no link to you.") }
     }
 }
 

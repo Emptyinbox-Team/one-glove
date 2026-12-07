@@ -60,6 +60,9 @@ enum API {
         try await supabase.from("og_ingest_queue").insert(row).execute()
     }
 
+    /// Removes the auth user, profile, claims and messages server-side (og_delete_account, migration 0012).
+    static func deleteAccount() async throws { try await supabase.rpc("og_delete_account").execute() }
+
     static func profile(_ id: UUID) async throws -> Profile? {
         let rows: [Profile] = try await supabase.from("og_profiles").select().eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
@@ -109,6 +112,11 @@ final class SessionStore {
     }
 
     func signOut() async { try? await supabase.auth.signOut(); userId = nil; profile = nil }
+
+    func deleteAccount() async throws {
+        try await API.deleteAccount()
+        try? await supabase.auth.signOut(scope: .local); userId = nil; profile = nil   // the server session is already gone
+    }
 
     private func set(_ id: UUID) async {
         userId = id

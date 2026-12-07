@@ -4,6 +4,7 @@ import MapKit
 /// Lost a glove? Where and when → gloves found nearby, nearest first.
 struct LostView: View {
     @Environment(LocationService.self) private var location
+    @Environment(WallStore.self) private var wall
     @Binding var selected: Sighting?
 
     enum When: String, CaseIterable, Identifiable { case today, yesterday, week, month
@@ -95,7 +96,7 @@ struct LostView: View {
         busy = true; error = nil
         do {
             results = try await API.search(lat: c.coordinate.latitude, lng: c.coordinate.longitude, radiusM: Int(radiusKm * 1000),
-                                           from: (when ?? .month).from, to: .now.addingTimeInterval(3600), type: type)
+                                           from: (when ?? .month).from, to: .now.addingTimeInterval(3600), type: type).filter { !wall.isHidden($0) }
         } catch { self.error = "Search failed: \(error.localizedDescription)" }
         busy = false
     }
