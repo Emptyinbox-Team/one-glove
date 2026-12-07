@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="og_black">#111111</color>
+    <style name="Theme.OneGlove" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/og_black</item>
+        <item name="android:statusBarColor">@color/og_black</item>
+        <item name="android:navigationBarColor">@color/og_black</item>
+    </style>
+</resources>
