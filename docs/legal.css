@@ -1,0 +1,16 @@
+/* Shared by privacy.html, terms.html and support.html: one dark reading column in the Good Vibrations palette. */
+:root{--ink:#111111;--cream:#F6EEDC;--dim:rgba(246,238,220,.68);--line:rgba(246,238,220,.16);--gold:#F5C132}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--cream);font:16px/1.6 "Work Sans",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:42rem;margin:0 auto;padding:32px 20px 72px}
+.brand{font-family:"Bebas Neue","Arial Narrow",Impact,sans-serif;font-size:26px;letter-spacing:3px;color:var(--gold);text-decoration:none}
+h1,h2{font-family:"Bebas Neue","Arial Narrow",Impact,sans-serif;font-weight:400;letter-spacing:1px;line-height:1.1;text-wrap:balance}
+h1{font-size:44px;margin:28px 0 4px}
+h2{font-size:26px;color:var(--gold);margin:36px 0 8px}
+p,li{color:var(--dim)}
+b,strong{color:var(--cream);font-weight:600}
+a{color:var(--gold)}
+ul{padding-left:20px}
+li{margin:6px 0}
+.meta{font-size:14px}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:18px;flex-wrap:wrap}
