@@ -41,7 +41,6 @@ struct RootView: View {
             NavigationStack { LostView(selected: $selected) }
                 .tabItem { Label("Lost?", systemImage: "magnifyingglass") }.tag(Tab.lost)
         }
-        .environment(wall)
         .screen()
         .overlay(alignment: .bottomTrailing) {
             if tab != .lost {
@@ -56,6 +55,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $showFound) { FoundFlowView() }
         .sheet(item: $selected) { s in DetailView(sighting: s) }
+        .environment(wall)   // after the sheets: sheet content only inherits environment set outside the .sheet modifier
         .task { await wall.load() }
         .onAppear { location.request() }
     }
