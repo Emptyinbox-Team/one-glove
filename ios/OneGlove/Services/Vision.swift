@@ -49,6 +49,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     var summary: String? { [placeName, city].compactMap { $0 }.joined(separator: ", ").nilIfEmpty }
 
     func request() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "ogShots") { return } // ponytail: screenshot runs skip the permission alert
+        #endif
         if mgr.authorizationStatus == .notDetermined { mgr.requestWhenInUseAuthorization() } else { mgr.requestLocation() }
     }
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {

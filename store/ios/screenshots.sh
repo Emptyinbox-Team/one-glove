@@ -8,8 +8,10 @@ OUT="store/ios/screenshots"; mkdir -p "$OUT"
 xcrun simctl boot "$S" 2>/dev/null || true
 xcrun simctl bootstatus "$S" >/dev/null
 xcrun simctl install "$S" ios/build/dd/Build/Products/Debug-iphonesimulator/OneGlove.app
+xcrun simctl privacy "$S" grant location app.oneglove.ios
+xcrun simctl location "$S" set 51.5145,-0.1300
 xcrun simctl status_bar "$S" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-shot() { xcrun simctl terminate "$S" app.oneglove.ios 2>/dev/null || true; xcrun simctl launch "$S" app.oneglove.ios $2 >/dev/null; sleep 9; xcrun simctl io "$S" screenshot "$OUT/$1.png"; }
+shot() { xcrun simctl terminate "$S" app.oneglove.ios 2>/dev/null || true; xcrun simctl launch "$S" app.oneglove.ios -ogShots YES $2 >/dev/null; sleep 20; xcrun simctl io "$S" screenshot "$OUT/$1.png"; }
 shot 01-home ''
 shot 02-map '-ogTab map'
 shot 03-gloves '-ogTab gloves'
