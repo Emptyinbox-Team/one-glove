@@ -154,7 +154,6 @@ fun HomeScreen(goTab: (Int) -> Unit, onFound: () -> Unit, onSelect: (Sighting) -
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(god.caption, color = Cream, style = body(17, FontWeight.SemiBold))
                             Text("${god.placeLine} · ${ago(god.foundAtMillis)}", color = CreamDim, style = body(13))
-                            Text("SPONSOR SLOT AVAILABLE", color = Gold, style = body(10, FontWeight.SemiBold, 1.5))
                         }
                     }
                 }

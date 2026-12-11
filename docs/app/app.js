@@ -52,7 +52,7 @@
         </div>
       </section>
       ${god ? `<section class="section"><div class="section-h"><h2>${S.god}</h2><a href="#/community">All gloves</a></div>
-        <div class="god" data-go="#/g/${esc(god.id)}" style="cursor:pointer"><img src="${esc(god.photo_url)}" alt=""><div class="body"><div class="cap">${esc(god.caption)}</div><div class="meta">${esc(place(god))} · ${ago(god.found_at)}</div><div class="sponsor">Sponsor slot available</div></div></div></section>` : ''}
+        <div class="god" data-go="#/g/${esc(god.id)}" style="cursor:pointer"><img src="${esc(god.photo_url)}" alt=""><div class="body"><div class="cap">${esc(god.caption)}</div><div class="meta">${esc(place(god))} · ${ago(god.found_at)}</div></div></div></section>` : ''}
       <section class="section"><div class="section-h"><h2>${S.latest}</h2><a href="#/community">See all</a></div>
         <div class="strip">${rows.slice(0, 8).map(s => card(s)).join('')}</div></section>
       <section class="section"><div class="section-h"><h2>${S.explore}</h2><a href="#/map">Open map</a></div>

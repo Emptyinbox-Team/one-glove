@@ -50,7 +50,6 @@ h1{font-size:52px;text-wrap:balance}h2{font-size:32px}h3{font-size:22px}
 .god .body{padding:18px 18px 20px}
 .god .cap{font-family:var(--display);font-size:30px;letter-spacing:.03em;line-height:1.05}
 .god .meta{margin-top:6px;color:var(--cream2);font-size:13px}
-.sponsor{margin-top:12px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 
 .strip{display:flex;gap:12px;scrollbar-width:none;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin:0 -16px;padding-left:16px;padding-right:16px}
 .strip .card{flex:0 0 168px;scroll-snap-align:start}

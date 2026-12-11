@@ -137,5 +137,5 @@ Shared with third parties: None. (Supabase and Google Maps are service providers
 
 1. Real glove photos in, demo seed drained, screenshots retaken.
 2. Open all three URLs once (privacy, terms, support) from a phone.
-3. Decide whether "SPONSOR SLOT AVAILABLE" stays for 1.0.
+3. Done: "SPONSOR SLOT AVAILABLE" removed (2026-12-12).
 4. Privacy policy and terms reviewed by a human.

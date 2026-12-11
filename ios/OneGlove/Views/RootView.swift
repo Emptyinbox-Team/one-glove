@@ -100,7 +100,6 @@ struct HomeView: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(god.caption).font(Theme.body(17, weight: .semibold))
                                     Text("\(god.placeLine) · \(ago(god.foundAt))").font(Theme.body(13)).foregroundStyle(Theme.creamDim)
-                                    Text("SPONSOR SLOT AVAILABLE").font(Theme.body(10, weight: .semibold)).tracking(1.5).foregroundStyle(Theme.gold)
                                 }.padding(14)
                             }.background(Theme.card).clipShape(RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain)

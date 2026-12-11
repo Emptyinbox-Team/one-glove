@@ -63,9 +63,11 @@ One Glove is free. Mittens count.
 
 Terms of Use: https://oneglove.cloud/terms.html
 
-## Keywords (97 of 100)
+## Keywords (98 of 100)
 
-lost,found,glove,mitten,ski,snowboard,winter,resort,reunite,missing,lost and found,map,gloves,apb
+mitten,ski,snowboard,winter,resort,chairlift,missing,map,apb,property,owner,return,belongings,snow
+
+Apple already indexes every word in the name and subtitle (One, Glove, Lost, Found, Gloves, Reunited), so repeating them here wastes characters. No spaces after commas; singulars cover plurals.
 
 ## What's New
 
@@ -73,16 +75,18 @@ First release.
 
 ## Screenshots (iPhone 6.9", 1320 x 2868)
 
-| File | Screen | Suggested caption |
-|---|---|---|
-| 01-home.png | Home | Found one? Lost one? Start here. |
-| 02-map.png | World map | Every lonely glove, on one map. |
-| 03-gloves.png | Gloves wall | Lonely gloves of the world. |
-| 04-detail.png | Glove detail | Spot yours and claim it. |
-| 05-found.png | Found flow | Post a glove in three taps. |
-| 06-lost.png | Lost search | Search where you lost it. |
+Upload the captioned versions in `store/ios/framed/` (built by `python3 store/ios/frame.py` from the raw captures in `screenshots/`), in this order:
 
-These show the demo seed (drawn placeholder gloves). Retake them once real glove photos are in: `bash store/ios/screenshots.sh` from the repo root, with the simulator build installed.
+| File | Screen | Header |
+|---|---|---|
+| 01-home.png | Home | Found one? Lost one? / Start here. |
+| 02-map.png | World map | Every lonely glove / on one map. |
+| 03-gloves.png | Gloves wall | Every glove / has a story. |
+| 04-detail.png | Glove detail | Spot yours. / Claim it. |
+| 05-found.png | Found flow | Post a glove / in three taps. |
+| 06-lost.png | Lost search | Lost one? / Search where you lost it. |
+
+These show the demo seed (drawn placeholder gloves). Retake them once real glove photos are in: `bash store/ios/screenshots.sh` from the repo root, with the simulator build installed, then `python3 store/ios/frame.py`.
 
 ## Age rating questionnaire
 
@@ -135,6 +139,6 @@ Contact for review: James Dunnigan, jj@watchkeeper.me
 2. Push the repo so the privacy, terms and support pages are live, and open each URL once.
 3. On a phone, test end to end: post a glove (agree to terms), report and block, sign in with Apple on a claim, then delete the account.
 4. Replace the demo seed with real glove photos and retake the screenshots. Reviewers reject placeholder content.
-5. Decide whether "SPONSOR SLOT AVAILABLE" under Glove of the Day stays for 1.0. It reads as placeholder text.
+5. Done: "SPONSOR SLOT AVAILABLE" removed from Glove of the Day (2026-12-12).
 6. Have the privacy policy and terms looked over. They are drafts written from what the app does, not legal advice.
 7. In Xcode: Product, Archive, then Distribute App to App Store Connect. A signed archive was not made from the command line because that needs your Apple account to issue the profile.
