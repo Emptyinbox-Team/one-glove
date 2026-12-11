@@ -88,6 +88,18 @@ Upload the captioned versions in `store/ios/framed/` (built by `python3 store/io
 
 These show the demo seed (drawn placeholder gloves). Retake them once real glove photos are in: `bash store/ios/screenshots.sh` from the repo root, with the simulator build installed, then `python3 store/ios/frame.py`.
 
+## App Store artwork (header and search)
+
+Same set as Watchkeeper Celestial, in `store/ios/art/` (built by `python3 store/ios/store-art.py`). Upload in App Store Connect under the app's artwork / product page images:
+
+| File | Use |
+|---|---|
+| header-3840x1646.png | Product page header |
+| search-results-3840x2560.png | Search results |
+| universal-5244x2950.png | Universal (all devices) |
+
+Title block sits in the top half; the lower half is left plain for the text the App Store lays over it.
+
 ## Age rating questionnaire
 
 - User-generated content: Yes
