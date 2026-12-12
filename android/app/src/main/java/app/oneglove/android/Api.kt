@@ -194,7 +194,17 @@ object Wall {
 }
 
 /** Decode a camera/gallery photo the right way up, at most 1600 px on the long side (same as iOS). */
-fun loadPhoto(ctx: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = runCatching {
+fun loadPhoto(ctx: Context, uri: Uri, maxSide: Int = 1600): Bitmap? =
+    // ImageDecoder first: handles HEIC/HEIF, applies EXIF orientation itself, and downsamples before allocating.
+    (if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            if (longest > maxSide) { val k = maxSide.toFloat() / longest; d.setTargetSize((info.size.width * k).toInt(), (info.size.height * k).toInt()) }
+        }
+    }.getOrNull() else null) ?: loadPhotoLegacy(ctx, uri, maxSide)
+
+private fun loadPhotoLegacy(ctx: Context, uri: Uri, maxSide: Int): Bitmap? = runCatching {
     val cr = ctx.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     cr.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }

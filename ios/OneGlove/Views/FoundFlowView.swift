@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import ImageIO
 
 /// See glove → photo → caption → post. Three taps, no account.
 struct FoundFlowView: View {
@@ -91,7 +92,16 @@ struct FoundFlowView: View {
         .screen()
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         .fullScreenCover(isPresented: $showCamera) { CameraView { image = $0 } }
-        .onChange(of: pickerItem) { _, item in Task { if let d = try? await item?.loadTransferable(type: Data.self) { image = UIImage(data: d) } } }
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                do {
+                    guard let d = try await item.loadTransferable(type: Data.self) else { throw PickError.empty }
+                    guard let img = UIImage.decoded(d, maxSide: 1600) else { throw PickError.format }
+                    image = img
+                } catch { self.error = "Couldn't load that photo (\(error.localizedDescription)). Try another, or take one with the camera." }
+            }
+        }
         .onAppear { location.request() }
         .alert("One rule: gloves only", isPresented: $showTerms) {
             Button("Agree and post") { agreedTerms = true; Task { await submit() } }
@@ -132,6 +142,22 @@ struct PostedView: View {
             Button("Done", action: onDone).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.cream)
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).screen()
+    }
+}
+
+enum PickError: LocalizedError {
+    case empty, format
+    var errorDescription: String? { self == .empty ? "the library returned nothing, it may still be downloading from iCloud" : "unsupported image format" }
+}
+
+extension UIImage {
+    /// Decode via ImageIO with downsampling: handles HEIC, RAW and huge files that UIImage(data:) can choke on, and bakes in orientation.
+    static func decoded(_ data: Data, maxSide: CGFloat) -> UIImage? {
+        if let src = CGImageSourceCreateWithData(data as CFData, nil),
+           let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: maxSide] as CFDictionary) {
+            return UIImage(cgImage: cg)
+        }
+        return UIImage(data: data)
     }
 }
 

@@ -76,7 +76,10 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
     var posted by remember { mutableStateOf<Sighting?>(null) }
 
     val shotUri = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", File(ctx.cacheDir, "shot.jpg")) }
-    fun pick(uri: android.net.Uri) { scope.launch { photo = withContext(Dispatchers.IO) { loadPhoto(ctx, uri) } ?: photo } }
+    fun pick(uri: android.net.Uri) { scope.launch {
+        val bmp = withContext(Dispatchers.IO) { loadPhoto(ctx, uri) }
+        if (bmp != null) photo = bmp else toast(ctx, "Couldn't load that photo. Try another, or take one with the camera.")
+    } }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) pick(shotUri) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) pick(uri) }
     fun shoot() { runCatching { camera.launch(shotUri) }.onFailure { toast(ctx, "No camera app found") } }
