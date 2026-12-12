@@ -85,7 +85,8 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
     fun shoot() { runCatching { camera.launch(shotUri) }.onFailure { toast(ctx, "No camera app found") } }
 
     // Like iOS, the flow opens straight into the camera.
-    LaunchedEffect(Unit) { Loc.request(ctx); runCatching { camera.launch(shotUri) } }
+    RequestLocation()
+    LaunchedEffect(Unit) { runCatching { camera.launch(shotUri) } }
 
     fun submit() {
         val bmp = photo ?: return

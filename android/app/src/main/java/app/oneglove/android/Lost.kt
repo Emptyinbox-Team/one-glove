@@ -72,7 +72,7 @@ fun LostScreen(onSelect: (Sighting) -> Unit, onApb: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { Loc.request(ctx) }
+    RequestLocation()
 
     suspend fun search() {
         val c = center ?: return

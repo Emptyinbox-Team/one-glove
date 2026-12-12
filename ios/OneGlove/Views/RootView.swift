@@ -65,8 +65,7 @@ struct RootView: View {
         .sheet(isPresented: $showFound) { FoundFlowView() }
         .sheet(item: $selected) { s in DetailView(sighting: s) }
         .environment(wall)   // after the sheets: sheet content only inherits environment set outside the .sheet modifier
-        .task { await wall.load(); debugLaunch() }
-        .onAppear { location.request() }
+        .task { await wall.load(); debugLaunch() }   // location is asked for when Found or Lost opens, not at launch
     }
 
     /// Screenshot runs: launch with `-ogTab map|gloves|lost` or `-ogOpen found|detail` (launch arguments land in UserDefaults).

@@ -25,7 +25,7 @@ object Loc {
 
     fun granted(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** No-op until the permission is granted (the Root screen asks once at launch). */
+    /** No-op until the permission is granted (Found and Lost ask via [RequestLocation] when opened). */
     @SuppressLint("MissingPermission")
     fun request(ctx: Context) {
         if (!granted(ctx)) return
@@ -49,5 +49,16 @@ object Loc {
     suspend fun geocode(ctx: Context, text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
         @Suppress("DEPRECATION")
         runCatching { Geocoder(ctx).getFromLocationName(text, 1)?.firstOrNull()?.let { it.latitude to it.longitude } }.getOrNull()
+    }
+}
+
+/** Asks for location permission the first time a screen that needs it opens, then fetches. */
+@androidx.compose.runtime.Composable
+fun RequestLocation() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { Loc.request(ctx) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (Loc.granted(ctx)) Loc.request(ctx)
+        else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 }

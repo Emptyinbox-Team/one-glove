@@ -2,14 +2,11 @@
 
 package app.oneglove.android
 
-import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,10 +81,7 @@ fun Root() {
     var tab by rememberSaveable { mutableIntStateOf(HOME) }
     var selected by remember { mutableStateOf<Sighting?>(null) }   // detail page
     var posting by remember { mutableStateOf<String?>(null) }      // "found" or "lost" (APB) flow
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Loc.request(ctx) }
-
     LaunchedEffect(Unit) {
-        askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         launch { Session.watchAuth() }
         Wall.load()
     }
