@@ -100,7 +100,7 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
                 )
                 Api.submit(n)
                 val s = n.toSighting()
-                Wall.insert(s); posted = s
+                Wall.insert(s); Session.remember(s.id); posted = s
             } catch (e: Exception) { error = "Couldn't post: ${e.message}" }
             busy = false
         }

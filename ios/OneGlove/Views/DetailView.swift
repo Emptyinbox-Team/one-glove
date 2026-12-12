@@ -12,6 +12,7 @@ struct DetailView: View {
     @State private var toast: String?
     @State private var showFound = false
     @State private var showReport = false
+    @State private var showDelete = false
     private var apb: Bool { sighting.kind == .lost }
 
     var body: some View {
@@ -45,6 +46,9 @@ struct DetailView: View {
                         ActionButton(icon: "arrow.triangle.turn.up.right.diamond", text: "Directions") { directions() }
                         ActionButton(icon: "flag", text: "Report") { showReport = true }
                     }
+                    if session.isMine(sighting.id) {
+                        Button("Delete my post", role: .destructive) { showDelete = true }.font(Theme.body(14, weight: .semibold)).frame(maxWidth: .infinity).padding(.top, 4)
+                    }
                 }.padding(16)
             }
             .screen()
@@ -52,6 +56,9 @@ struct DetailView: View {
             .sheet(isPresented: $showClaim) { ClaimSheet(sighting: sighting, message: $claimMessage) { toast = $0 } }
             .sheet(isPresented: $showFound) { FoundFlowView() }
             .toast($toast)
+            .confirmationDialog("Take this post off the map?", isPresented: $showDelete, titleVisibility: .visible) {
+                Button("Delete my post", role: .destructive) { Task { await deleteOwn() } }
+            } message: { Text("This cannot be undone.") }
             .confirmationDialog("Something wrong with this post?", isPresented: $showReport, titleVisibility: .visible) {
                 Button("Report this post", role: .destructive) { Task { await report() } }
                 Button("Block this poster", role: .destructive) { wall.hide(sighting, poster: true); dismiss() }
@@ -75,8 +82,16 @@ struct DetailView: View {
         } catch { withAnimation { toast = "Couldn't like it: \(error.localizedDescription)" } }
     }
     private func report() async {
-        try? await API.report(sighting.id, reporter: session.liker, reason: "inappropriate")
+        // ponytail: hide and dismiss first; the server call finishes in the background (free-tier cold starts take seconds)
+        let id = sighting.id, liker = session.liker
         wall.hide(sighting); dismiss()
+        Task.detached { try? await API.report(id, reporter: liker, reason: "inappropriate") }
+    }
+    private func deleteOwn() async {
+        do {
+            if try await API.deleteOwn(sighting.id, device: session.deviceId) { wall.hide(sighting); dismiss() }
+            else { withAnimation { toast = "Couldn't remove it: not posted from this phone." } }
+        } catch { withAnimation { toast = "Couldn't remove it: \(error.localizedDescription)" } }
     }
     private func directions() {
         let item = MKMapItem(placemark: MKPlacemark(coordinate: coord)); item.name = "Glove"

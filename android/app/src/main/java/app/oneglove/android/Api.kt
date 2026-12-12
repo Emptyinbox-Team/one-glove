@@ -28,6 +28,10 @@ import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
@@ -70,9 +74,15 @@ object Api {
     suspend fun toggleLike(id: String, liker: String): Int =
         supabase.postgrest.rpc("og_toggle_like", buildJsonObject { put("p_sighting", id); put("p_liker", liker) }).decodeAs()
 
+    /** ponytail: app-lifetime scope for fire-and-forget calls (report), so closing a page doesn't cancel them. */
+    val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     suspend fun report(id: String, reporter: String, reason: String) {
         supabase.postgrest.rpc("og_report", buildJsonObject { put("p_sighting", id); put("p_reporter", reporter); put("p_reason", reason) })
     }
+
+    suspend fun deleteOwn(id: String, device: String): Boolean =
+        supabase.postgrest.rpc("og_delete_own", buildJsonObject { put("p_id", id); put("p_device", device) }).decodeAs()
 
     suspend fun claim(id: String, claimant: String, message: String) {
         supabase.from("og_claims").insert(buildJsonObject { put("sighting_id", id); put("claimant_id", claimant); put("message", message) })
@@ -107,7 +117,13 @@ object Session {
         deviceId = prefs.getString("deviceId", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("deviceId", it).apply() }
         liked = prefs.getStringSet("liked", emptySet()).orEmpty().toSet()
         hidden = prefs.getStringSet("hidden", emptySet()).orEmpty().toSet()
+        mine = prefs.getStringSet("mine", emptySet()).orEmpty().toSet()
     }
+
+    /** Posts made from this install, so the poster can delete them without an account. */
+    var mine: Set<String> = emptySet(); private set
+    fun remember(id: String) { mine = mine + id; prefs.edit().putStringSet("mine", mine).apply() }
+    fun isMine(id: String) = id in mine
 
     fun setLiked(id: String, on: Boolean) {
         liked = if (on) liked + id else liked - id

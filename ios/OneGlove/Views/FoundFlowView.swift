@@ -112,7 +112,7 @@ struct FoundFlowView: View {
                                 deviceId: session.deviceId, ownerId: session.userId,
                                 embedding: GloveVision.featurePrint(image).map(GloveVision.vectorLiteral))
             let s = try await API.submit(n)
-            wall.insert(s); posted = s
+            wall.insert(s); session.remember(s.id); posted = s
         } catch { self.error = "Couldn't post: \(error.localizedDescription)" }
         busy = false
     }

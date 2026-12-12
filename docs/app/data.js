@@ -26,6 +26,9 @@ window.OG_ART = function (p) {
       return [...extra, ...base]; },
     save(rows) { try { localStorage.setItem(this.key, JSON.stringify(rows)); } catch {} },
     likes() { try { return new Set(JSON.parse(localStorage.getItem('og_likes') || '[]')); } catch { return new Set(); } },
+    mine() { try { return new Set(JSON.parse(localStorage.getItem('og_mine') || '[]')); } catch { return new Set(); } },
+    remember(id) { const m = this.mine(); m.add(id); try { localStorage.setItem('og_mine', JSON.stringify([...m])); } catch {} },
+    isMine(id) { return this.mine().has(id); },
     async wall() { return this.load().filter(s => s.status !== 'hidden').sort((a, b) => b.found_at.localeCompare(a.found_at)); },
     async get(id) { return this.load().find(s => s.id === id) || null; },
     async search({ lat, lng, radius_m, from, to, type, kind = 'found' }) {
@@ -36,7 +39,8 @@ window.OG_ART = function (p) {
       const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
       const row = { ...s, id: 'local-' + Date.now(), photo_url: dataUrl, status: 'live', source: 'app', likes_count: 0, created_at: new Date().toISOString() };
       let extra = []; try { extra = JSON.parse(localStorage.getItem(this.key) || '[]'); } catch {}
-      extra.unshift(row); this.save(extra.slice(0, 50)); return row; },
+      extra.unshift(row); this.save(extra.slice(0, 50)); this.remember(row.id); return row; },
+    async deleteOwn(id) { let extra = []; try { extra = JSON.parse(localStorage.getItem(this.key) || '[]'); } catch {} this.save(extra.filter(r => r.id !== id)); return true; },
     async toggleLike(id) { const l = this.likes(); const on = !l.has(id); on ? l.add(id) : l.delete(id); try { localStorage.setItem('og_likes', JSON.stringify([...l])); } catch {} return on; },
     liked(id) { return this.likes().has(id); },
     async report(id) { return true; },
@@ -61,10 +65,13 @@ window.OG_ART = function (p) {
       // ponytail: id made client-side because anon has no select policy on og_sightings, so insert().select() would fail RLS
       const row = { id: crypto.randomUUID(), kind: s.kind || 'found', reward: s.reward || null, photo_path: path, caption: s.caption, glove_type: s.glove_type, colours: s.colours, lat: s.lat, lng: s.lng, place: s.place, city: s.city, country: s.country, found_at: s.found_at || new Date().toISOString(), device_id: deviceId, owner_id: user?.id || null, status: 'live', source: 'app' };
       const { error } = await sb.from('og_sightings').insert(row); if (error) throw error;
+      demo.remember(row.id);
       return { ...row, photo_url: this.photoUrl(path), likes_count: 0 }; },
     async toggleLike(id) { const { data, error } = await sb.rpc('og_toggle_like', { p_sighting: id, p_liker: deviceId }); if (error) throw error; const l = demo.likes(); const on = !l.has(id); on ? l.add(id) : l.delete(id); try { localStorage.setItem('og_likes', JSON.stringify([...l])); } catch {} return on; },
     liked(id) { return demo.likes().has(id); },
-    async report(id, reason) { await sb.rpc('og_report', { p_sighting: id, p_reporter: deviceId, p_reason: reason || 'inappropriate' }); return true; },
+    async report(id, reason) { sb.rpc('og_report', { p_sighting: id, p_reporter: deviceId, p_reason: reason || 'inappropriate' }).then(() => {}, console.error); return true; }, // ponytail: fire-and-forget so the toast is instant
+    isMine(id) { return demo.isMine(id); },
+    async deleteOwn(id) { const { data, error } = await sb.rpc('og_delete_own', { p_id: id, p_device: deviceId }); if (error) throw error; return !!data; },
     async stats() { const { data } = await sb.rpc('og_stats'); return data; },
     async claim(id, message) { const { data: { user } } = await sb.auth.getUser(); if (!user) return { ok: false, needAuth: true };
       const { error } = await sb.from('og_claims').insert({ sighting_id: id, claimant_id: user.id, message }); return { ok: !error, error }; },

@@ -182,3 +182,4 @@ table.admin td{padding:6px;border-bottom:1px solid var(--line);vertical-align:to
 .apb-cta b{display:block;font-family:var(--display);font-size:22px;letter-spacing:.04em;line-height:1}
 .apb-cta span{display:block;font-size:13px;margin:6px 0 8px;opacity:.92}
 .apb-cta em{font-style:normal;font-weight:600;font-size:13px;letter-spacing:.1em}
+.share-row button.danger{border-color:var(--red);color:var(--red);flex-basis:100%}

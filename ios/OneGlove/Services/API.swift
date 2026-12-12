@@ -46,6 +46,10 @@ enum API {
         try await supabase.rpc("og_toggle_like", params: ["p_sighting": id.uuidString, "p_liker": liker]).execute().value
     }
 
+    static func deleteOwn(_ id: UUID, device: String) async throws -> Bool {
+        try await supabase.rpc("og_delete_own", params: ["p_id": id.uuidString.lowercased(), "p_device": device]).execute().value
+    }
+
     static func report(_ id: UUID, reporter: String, reason: String) async throws {
         try await supabase.rpc("og_report", params: ["p_sighting": id.uuidString, "p_reporter": reporter, "p_reason": reason]).execute()
     }
@@ -76,6 +80,7 @@ final class SessionStore {
     var userId: UUID?
     var profile: Profile?
     var liked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "liked") ?? [])
+    var mine: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "mine") ?? [])   // posts made from this install
     private var nonce = ""
 
     /// Stable anonymous id: likes, reports and "my sightings" work without an account.
@@ -85,6 +90,9 @@ final class SessionStore {
     }()
 
     var liker: String { userId?.uuidString.lowercased() ?? deviceId }
+
+    func remember(_ id: UUID) { mine.insert(id.uuidString.lowercased()); UserDefaults.standard.set(Array(mine), forKey: "mine") }
+    func isMine(_ id: UUID) -> Bool { mine.contains(id.uuidString.lowercased()) }
 
     func setLiked(_ id: UUID, _ on: Bool) {
         if on { liked.insert(id.uuidString) } else { liked.remove(id.uuidString) }

@@ -54,6 +54,7 @@ fun DetailPage(initial: Sighting, onClose: () -> Unit, onSeenIt: () -> Unit) {
     var s by remember(initial.id) { mutableStateOf(initial) }
     var showClaim by remember { mutableStateOf(false) }
     var showReport by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
 
     Page("Close", onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -100,8 +101,25 @@ fun DetailPage(initial: Sighting, onClose: () -> Unit, onSeenIt: () -> Unit) {
                 }
                 ActionButton(Icons.Outlined.Flag, "Report", Modifier.weight(1f)) { showReport = true }
             }
+            if (Session.isMine(s.id)) TextButton({ showDelete = true }, Modifier.fillMaxWidth()) { Text("Delete my post", color = Red) }
         }
     }
+
+    if (showDelete) AlertDialog(
+        onDismissRequest = { showDelete = false },
+        title = { Text("Take this post off the map?") },
+        text = { Text("This cannot be undone.") },
+        confirmButton = {
+            TextButton({
+                showDelete = false
+                scope.launch {
+                    val ok = runCatching { Api.deleteOwn(s.id, Session.deviceId) }.getOrDefault(false)
+                    if (ok) { Wall.hide(s); onClose() } else toast(ctx, "Couldn't remove it: not posted from this phone.")
+                }
+            }) { Text("Delete my post", color = Red) }
+        },
+        dismissButton = { TextButton({ showDelete = false }) { Text("Keep it") } },
+    )
 
     if (showReport) AlertDialog(
         onDismissRequest = { showReport = false },
@@ -110,8 +128,10 @@ fun DetailPage(initial: Sighting, onClose: () -> Unit, onSeenIt: () -> Unit) {
         confirmButton = {
             TextButton({
                 showReport = false
-                // hide and close only after the request: closing the page cancels this scope
-                scope.launch { runCatching { Api.report(s.id, Session.liker, "inappropriate") }; Wall.hide(s); onClose() }
+                // ponytail: hide and close at once; the request runs on the app scope so leaving the page doesn't cancel it
+                val id = s.id; val liker = Session.liker
+                Wall.hide(s); onClose()
+                Api.background.launch { runCatching { Api.report(id, liker, "inappropriate") } }
             }) { Text("Report this post", color = Red) }
         },
         dismissButton = { TextButton({ showReport = false; Wall.hide(s, poster = true); onClose() }) { Text("Block this poster", color = Red) } },
