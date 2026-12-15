@@ -113,7 +113,14 @@ fun GloveMap(modifier: Modifier, rows: List<Sighting>, center: LatLng? = null, h
             else -> LatLngBounds.builder().apply { rows.forEach { include(LatLng(it.lat, it.lng)) } }.build()
         }
     }
-    LaunchedEffect(loaded, bounds) { if (loaded && bounds != null) camera.move(CameraUpdateFactory.newLatLngBounds(bounds, if (center != null) 0 else 80)) }
+    LaunchedEffect(loaded, bounds) {
+        if (!loaded || bounds == null) return@LaunchedEffect
+        val span = (bounds.northeast.longitude - bounds.southwest.longitude).let { if (it < 0) it + 360 else it }
+        // ponytail: pins further apart than a phone-width map can show (e.g. Davos + New Zealand) used to centre on the
+        // empty middle. Open on the newest sighting at continent zoom instead; cluster-aware framing if this isn't enough.
+        if (center == null && span > 120) camera.move(CameraUpdateFactory.newLatLngZoom(LatLng(rows.first().lat, rows.first().lng), 4f))
+        else camera.move(CameraUpdateFactory.newLatLngBounds(bounds, if (center != null) 0 else 80))
+    }
     val density = LocalDensity.current.density
     GoogleMap(
         modifier, cameraPositionState = camera, onMapLoaded = { loaded = true }, mapColorScheme = ComposeMapColorScheme.DARK,
@@ -136,7 +143,7 @@ fun GloveMap(modifier: Modifier, rows: List<Sighting>, center: LatLng? = null, h
 fun MapScreen(onSelect: (Sighting) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         GloveMap(Modifier.fillMaxSize(), Wall.sightings, onTap = onSelect)
-        Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(CircleShape).background(Black.copy(alpha = 0.85f)).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Black.copy(alpha = 0.85f)).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(Red to "Unclaimed", Gold to "Claimed", Green to "Reunited", Blue to "APB").forEach { (color, text) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(color))

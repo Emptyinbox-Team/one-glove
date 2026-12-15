@@ -11,8 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialOption
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
@@ -148,8 +151,13 @@ object Session {
         val hashed = MessageDigest.getInstance("SHA-256").digest(rawNonce.toByteArray()).joinToString("") { "%02x".format(it) }
         val option = GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID).setNonce(hashed).build()
-        val credential = CredentialManager.create(activity)
-            .getCredential(activity, GetCredentialRequest.Builder().addCredentialOption(option).build()).credential
+        val manager = CredentialManager.create(activity)
+        suspend fun get(o: CredentialOption) =
+            manager.getCredential(activity, GetCredentialRequest.Builder().addCredentialOption(o).build()).credential
+        // No Google account on the device: fall back to Google's own sign-in screen, which can add one.
+        val credential = try { get(option) } catch (e: NoCredentialException) {
+            get(GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).setNonce(hashed).build())
+        }
         val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
         supabase.auth.signInWith(IDToken) { idToken = token; provider = Google; nonce = rawNonce }
     }

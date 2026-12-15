@@ -24,7 +24,7 @@ android {
         applicationId = "app.oneglove.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.1"   // matches iOS 1.0.1: library import fix, delete my post, instant report, location on demand
         for (k in listOf("SUPABASE_URL", "SUPABASE_ANON_KEY", "MAPS_API_KEY", "GOOGLE_WEB_CLIENT_ID")) {
             buildConfigField("String", k, "\"${secret(k)}\"")
