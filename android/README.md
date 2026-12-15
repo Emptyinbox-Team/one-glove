@@ -42,7 +42,7 @@ Gradle, AGP, Kotlin and Compose versions match `gotcrew-android`, so the depende
    keyAlias=upload
    keyPassword=...
    ```
-   Then `./gradlew bundleRelease`. Without the file, release builds come out unsigned.
+   Then `./gradlew bundleRelease`. Without the file, release builds are signed with the debug key (fine for a phone test; Google Play refuses them).
 4. **Play Console listing**: app entry for `app.oneglove.android`, store text and screenshots, privacy policy URL, Data safety form (location, photos, device id), content rating, and the user-generated-content declaration (the app has report + block + a terms gate before posting).
 
 ## Known ceilings (ponytail)

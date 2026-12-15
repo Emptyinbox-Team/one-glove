@@ -25,7 +25,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.0.1"   // matches iOS 1.0.1: library import fix, delete my post, instant report, location on demand
         for (k in listOf("SUPABASE_URL", "SUPABASE_ANON_KEY", "MAPS_API_KEY", "GOOGLE_WEB_CLIENT_ID")) {
             buildConfigField("String", k, "\"${secret(k)}\"")
         }
@@ -46,7 +46,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("release")   // no keystore.properties = unsigned
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }   // native crash symbols for Play
+            // No keystore.properties on this machine = debug-signed, so the final-shape build can still go on a phone.
+            // Google Play refuses debug-signed uploads, so it can't ship by mistake.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
