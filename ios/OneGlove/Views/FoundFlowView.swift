@@ -78,14 +78,14 @@ struct FoundFlowView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("WHERE").font(Theme.body(11, weight: .semibold)).tracking(1.5).foregroundStyle(Theme.creamDim)
                     HStack { Image(systemName: "location.fill").foregroundStyle(Theme.green)
-                        Text(location.current == nil ? "Locating…" : (location.summary ?? "Located")).font(Theme.body(14)) }
+                        Text(location.current != nil ? (location.summary ?? "Located") : location.unavailable ? "Turn on Location Services or enter the place manually" : "Locating… or enter the place manually").font(Theme.body(14)) }
                     TextField(apb ? "Where you last had both, e.g. Creekside gondola" : "Add a hint, e.g. on the fence post", text: $place).font(Theme.body(15)).padding(12).background(Theme.card).clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
                 if let error { Text(error).foregroundStyle(Theme.red).font(Theme.body(13)) }
                 Button(busy ? "Posting…" : (apb ? "Put out the APB" : "Post it")) { if agreedTerms { Task { await submit() } } else { showTerms = true } }
                     .buttonStyle(PrimaryButton()).clipShape(RoundedRectangle(cornerRadius: 14))
-                    .disabled(busy || image == nil || location.current == nil)
+                    .disabled(busy || image == nil || (location.current == nil && place.trimmingCharacters(in: .whitespaces).isEmpty))
                 Text("Exact location is kept private. The world sees it to about 100 m.").font(Theme.body(12)).foregroundStyle(Theme.creamDim)
             }.padding(16)
         }
@@ -111,13 +111,17 @@ struct FoundFlowView: View {
     }
 
     private func submit() async {
-        guard let image, let loc = location.current else { return }
+        guard let image else { return }
         busy = true; error = nil
+        // No GPS fix yet: fall back to the typed place.
+        var fix = location.current, city = location.city, country = location.country
+        if fix == nil, let p = await LocationService.place(place) { fix = p.location; city = p.locality; country = p.isoCountryCode }
+        guard let loc = fix else { busy = false; error = "Couldn't find where that is. Add the town, e.g. \"Coop, Unterägeri\"."; return }
         do {
             let path = try await API.uploadPhoto(image)
             let n = NewSighting(kind: kind, reward: reward.nilIfEmpty, photoPath: path, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), gloveType: type ?? .glove,
                                 colours: colour.map { [$0] } ?? [], lat: loc.coordinate.latitude, lng: loc.coordinate.longitude,
-                                place: place.nilIfEmpty ?? location.placeName, city: location.city, country: location.country,
+                                place: place.nilIfEmpty ?? location.placeName, city: city, country: country,
                                 foundAt: Date().addingTimeInterval(-Double(hoursAgo ?? 0) * 3600),
                                 deviceId: session.deviceId, ownerId: session.userId,
                                 embedding: GloveVision.featurePrint(image).map(GloveVision.vectorLiteral))

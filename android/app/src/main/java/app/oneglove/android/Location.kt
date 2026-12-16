@@ -30,25 +30,29 @@ object Loc {
     fun request(ctx: Context) {
         if (!granted(ctx)) return
         val app = ctx.applicationContext
-        LocationServices.getFusedLocationProviderClient(app)
-            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { l ->
-                if (l == null) return@addOnSuccessListener
-                current = l
-                thread {   // Geocoder blocks on the network
-                    @Suppress("DEPRECATION")
-                    val a = runCatching { Geocoder(app).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() }.getOrNull() ?: return@thread
-                    placeName = a.featureName?.takeIf { it.any(Char::isLetter) } ?: a.thoroughfare
-                    city = a.locality ?: a.subAdminArea
-                    country = a.countryCode
-                }
+        val client = LocationServices.getFusedLocationProviderClient(app)
+        fun use(l: Location) {
+            current = l
+            thread {   // Geocoder blocks on the network
+                @Suppress("DEPRECATION")
+                val a = runCatching { Geocoder(app).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() }.getOrNull() ?: return@thread
+                placeName = a.featureName?.takeIf { it.any(Char::isLetter) } ?: a.thoroughfare
+                city = a.locality ?: a.subAdminArea
+                country = a.countryCode
             }
+        }
+        // ponytail: no fix (indoors, location toggle off) used to leave "Locating…" forever; fall back to last known, then the typed place.
+        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnCompleteListener { t ->
+            val l = t.takeIf { it.isSuccessful }?.result
+            if (l != null) use(l) else client.lastLocation.addOnSuccessListener { it?.let(::use) }
+        }
     }
 
     /** Forward geocode a typed place for the Lost search. */
-    suspend fun geocode(ctx: Context, text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+    suspend fun geocode(ctx: Context, text: String): Pair<Double, Double>? = place(ctx, text)?.let { it.latitude to it.longitude }
+    suspend fun place(ctx: Context, text: String): android.location.Address? = withContext(Dispatchers.IO) {
         @Suppress("DEPRECATION")
-        runCatching { Geocoder(ctx).getFromLocationName(text, 1)?.firstOrNull()?.let { it.latitude to it.longitude } }.getOrNull()
+        runCatching { Geocoder(ctx).getFromLocationName(text, 1)?.firstOrNull() }.getOrNull()
     }
 }
 

@@ -90,15 +90,19 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
 
     fun submit() {
         val bmp = photo ?: return
-        val loc = Loc.current ?: return
         busy = true; error = null
         scope.launch {
+            // No GPS fix yet: fall back to the typed place.
+            val fix = Loc.current?.let { Triple(it.latitude to it.longitude, Loc.city, Loc.country) }
+                ?: Loc.place(ctx, place.trim())?.let { Triple(it.latitude to it.longitude, it.locality, it.countryCode) }
+            if (fix == null) { error = "Couldn't find where that is. Add the town, e.g. \"Coop, Unterägeri\"."; busy = false; return@launch }
+            val (ll, city, country) = fix
             try {
                 val path = Api.uploadPhoto(withContext(Dispatchers.Default) { bmp.jpeg() })
                 val n = NewSighting(
                     id = UUID.randomUUID().toString(), kind = kind, reward = reward.trim().ifEmpty { null }, photoPath = path, caption = caption.trim(),
-                    gloveType = type ?: "glove", colours = listOfNotNull(colour), lat = loc.latitude, lng = loc.longitude,
-                    place = place.trim().ifEmpty { null } ?: Loc.placeName, city = Loc.city, country = Loc.country,
+                    gloveType = type ?: "glove", colours = listOfNotNull(colour), lat = ll.first, lng = ll.second,
+                    place = place.trim().ifEmpty { null } ?: Loc.placeName, city = city, country = country,
                     foundAt = Instant.now().minusSeconds((hoursAgo ?: 0) * 3600L).toString(),
                     deviceId = Session.deviceId, ownerId = Session.userId,
                 )
@@ -161,8 +165,8 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
                     Text(
                         when {
                             Loc.current != null -> Loc.summary ?: "Located"
-                            Loc.granted(ctx) -> "Locating…"
-                            else -> "Location is off. Allow it in Settings to post."
+                            Loc.granted(ctx) -> "Locating… or enter the place manually"
+                            else -> "Turn on Location Services or enter the place manually"
                         },
                         color = Cream, style = body(14),
                     )
@@ -171,7 +175,7 @@ fun FoundFlow(kind: String, onClose: () -> Unit) {
             }
 
             error?.let { Text(it, color = Red, style = body(13)) }
-            PrimaryButton(if (busy) "Posting…" else if (apb) "Put out the APB" else "Post it", enabled = !busy && photo != null && Loc.current != null) {
+            PrimaryButton(if (busy) "Posting…" else if (apb) "Put out the APB" else "Post it", enabled = !busy && photo != null && (Loc.current != null || place.isNotBlank())) {
                 if (Session.agreedTerms) submit() else showTerms = true
             }
             Text("Exact location is kept private. The world sees it to about 100 m.", color = CreamDim, style = body(12))

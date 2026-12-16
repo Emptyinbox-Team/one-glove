@@ -42,6 +42,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     var placeName: String?     // "Village Gondola" / street
     var city: String?
     var country: String?       // ISO code
+    var unavailable = false    // permission denied/restricted, or Location Services off
     private let mgr = CLLocationManager()
 
     override init() { super.init(); mgr.delegate = self; mgr.desiredAccuracy = kCLLocationAccuracyNearestTenMeters }
@@ -52,14 +53,20 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "ogShots") { return } // ponytail: screenshot runs skip the permission alert
         #endif
-        if mgr.authorizationStatus == .notDetermined { mgr.requestWhenInUseAuthorization() } else { mgr.requestLocation() }
+        if mgr.authorizationStatus == .notDetermined { mgr.requestWhenInUseAuthorization() } else { locationManagerDidChangeAuthorization(mgr) }
     }
+    // ponytail: startUpdating, not one-shot requestLocation — a single kCLErrorLocationUnknown (indoors, weak GPS) left "Locating…" forever.
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
-        if m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways { m.requestLocation() }
+        switch m.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: unavailable = false; m.startUpdatingLocation()
+        case .denied, .restricted: unavailable = true
+        default: break
+        }
     }
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
-        current = locs.last
         guard let l = locs.last else { return }
+        current = l
+        m.stopUpdatingLocation()
         Task {
             guard let p = try? await CLGeocoder().reverseGeocodeLocation(l).first else { return }
             placeName = p.areasOfInterest?.first ?? p.name ?? p.thoroughfare
@@ -67,12 +74,14 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             country = p.isoCountryCode
         }
     }
-    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) { print("location", error) }
+    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
+        print("location", error)  // locationUnknown is transient: the manager keeps trying
+        if (error as? CLError)?.code == .denied { unavailable = true; m.stopUpdatingLocation() }
+    }
 
     /// Forward geocode a typed place for the Lost search.
-    static func geocode(_ text: String) async -> CLLocation? {
-        (try? await CLGeocoder().geocodeAddressString(text))?.first?.location
-    }
+    static func geocode(_ text: String) async -> CLLocation? { await place(text)?.location }
+    static func place(_ text: String) async -> CLPlacemark? { (try? await CLGeocoder().geocodeAddressString(text))?.first }
 }
 
 extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
