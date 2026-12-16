@@ -214,9 +214,46 @@
 
   // ---------- Admin (hidden) ----------
   async function admin() {
+    const me = await OG.me();
+    if (OG.LIVE && !me.admin) {
+      view.innerHTML = `<h1>INGEST QUEUE</h1><p class="muted sm">${me.user ? `Signed in as ${esc(me.user.email || me.user.id)}, but this account isn't an admin.` : 'Admins only. Sign in with the email on your admin account.'}</p>
+        <div class="row" style="gap:8px;margin-top:12px">${me.user ? '<button class="btn sm ghost" id="so">Sign out</button>' : '<button class="btn sm" id="siE">Email me a sign-in link</button>'}</div>`;
+      if ($('#siE')) $('#siE').onclick = () => OG.signIn('email', location.origin + location.pathname + '#/admin');
+      if ($('#so')) $('#so').onclick = async () => { await OG.signOut(); route(); };
+      return;
+    }
     const q = await OG.queue();
-    view.innerHTML = `<h1>INGEST QUEUE</h1><p class="sm muted">${OG.LIVE ? 'Live' : 'Demo'} · ${q.length} waiting. Instagram posts land here with no GPS; pin them, then approve.</p>
-      <table class="admin">${q.map(r => `<tr><td><a href="${esc(r.instagram_url || '#')}" target="_blank" rel="noopener">${esc((r.instagram_url || '').slice(0, 40))}</a><br><span class="muted">${esc(r.place_hint || '')}</span></td><td>${esc(r.caption || '')}</td><td class="sm">${esc((r.created_at || '').slice(0, 10))}</td></tr>`).join('') || '<tr><td>Queue empty.</td></tr>'}</table>`;
+    view.innerHTML = `<div class="section-h"><h1>INGEST QUEUE</h1>${me.user ? '<button class="btn sm ghost" id="so">Sign out</button>' : ''}</div>
+      <p class="sm muted">${OG.LIVE ? 'Live' : 'Demo'} · ${q.length} waiting. Instagram posts arrive without GPS: type the place or drag the pin, then approve. The poster gets a reply with the glove's link.</p>
+      <div id="qlist">${q.map(r => `<div class="qcard" data-id="${esc(r.id)}">
+        <div class="qphoto">${r.photo_path || r.photo_url ? `<img src="${esc(r.photo_path && OG.photoUrl ? OG.photoUrl(r.photo_path) : r.photo_url)}" alt="">` : ''}${r.photo_path ? '' : '<label class="chip" style="display:block;margin-top:8px;text-align:center">Add photo<input type="file" accept="image/*" class="qup" hidden></label><div class="muted sm" style="margin-top:6px">Open the post, save the image, add it here.</div>'}</div>
+        <div class="qbody">
+          <div class="sm"><a href="${esc(r.instagram_url || '#')}" target="_blank" rel="noopener">${esc(r.instagram_url || '(no link)')}</a> · ${r.handle ? '@' + esc(r.handle) : 'unknown poster'} · ${esc((r.posted_at || r.created_at || '').slice(0, 10))}</div>
+          <textarea class="qcap" maxlength="220" placeholder="Caption">${esc(r.caption || '')}</textarea>
+          <div class="row" style="gap:6px"><input class="qplace" type="text" placeholder="Where? e.g. Creekside gondola, Whistler" value="${esc(r.place_hint || '')}" style="flex:1"><button type="button" class="chip qfind">Find</button></div>
+          <div class="mini qmap"></div>
+          <div class="sm muted qloc">${r.lat ? `${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}` : 'No location yet'}</div>
+          <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm green qok" ${r.photo_path ? '' : 'disabled'}>APPROVE + PIN</button><button class="btn sm ghost qno">Reject</button></div>
+        </div></div>`).join('') || '<div class="empty"><b>QUEUE EMPTY</b>Nothing waiting.</div>'}</div>`;
+    if ($('#so')) $('#so').onclick = async () => { await OG.signOut(); route(); };
+    document.querySelectorAll('.qcard').forEach(card => {
+      const id = card.dataset.id, row = q.find(r => r.id === id); let loc = row.lat ? { lat: row.lat, lng: row.lng } : null, geo = {};
+      const m = makeMap(card.querySelector('.qmap'), { attributionControl: false }); m.setView(loc ? [loc.lat, loc.lng] : [45, -100], loc ? 14 : 2);
+      let marker = null; const setLoc = (lat, lng) => { loc = { lat, lng }; card.querySelector('.qloc').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`; if (!marker) marker = L.marker([lat, lng], { draggable: true }).addTo(m).on('dragend', e => { const p = e.target.getLatLng(); setLoc(p.lat, p.lng); }); else marker.setLatLng([lat, lng]); };
+      if (loc) setLoc(loc.lat, loc.lng);
+      m.on('click', e => setLoc(e.latlng.lat, e.latlng.lng));
+      card.querySelector('.qfind').onclick = async () => { const qtext = card.querySelector('.qplace').value.trim(); if (!qtext) return;
+        try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(qtext)}`, { headers: { 'Accept-Language': 'en' } }); const j = (await r.json())[0]; if (!j) return toast('Place not found');
+          const a = j.address || {}; geo = { place: j.name || qtext, city: a.city || a.town || a.village || a.municipality || a.county || null, country: (a.country_code || '').toUpperCase() || null };
+          setLoc(+j.lat, +j.lon); m.setView([+j.lat, +j.lon], 13); } catch { toast('Lookup failed'); } };
+      const up = card.querySelector('.qup'); if (up) up.onchange = async () => { const f = up.files[0]; if (!f) return; try { const small = await shrink(f, 1600); await OG.setQueuePhoto(id, small); row.photo_path = 'set'; card.querySelector('.qok').disabled = false; card.querySelector('.qphoto').innerHTML = `<img src="${URL.createObjectURL(small)}" alt="">`; toast('Photo added'); } catch (ex) { toast('Upload failed: ' + (ex.message || ex)); } };
+      card.querySelector('.qno').onclick = async () => { if (!confirm('Reject this post?')) return; await OG.reject(id); card.remove(); };
+      card.querySelector('.qok').onclick = async e => { if (!loc) return toast('Set a location first'); e.target.disabled = true;
+        try { const sid = await OG.approve(id, { ...loc, ...geo, place: geo.place || card.querySelector('.qplace').value.trim() || null, caption: card.querySelector('.qcap').value.trim() });
+          invalidate(); toast('On the map'); card.querySelector('.qbody').innerHTML = `<p>Approved → <a href="#/g/${esc(sid)}">open glove</a>. ${row.ig_media_id ? 'Replying on Instagram…' : ''}</p>`;
+          if (row.ig_media_id) { try { await OG.replyIG(id); card.querySelector('.qbody p').textContent += ' Replied.'; } catch (ex) { card.querySelector('.qbody p').textContent += ' Reply failed: ' + ex.message; } }
+        } catch (ex) { toast('Could not approve: ' + (ex.message || ex)); e.target.disabled = false; } };
+    });
   }
 
   // ---------- router ----------
