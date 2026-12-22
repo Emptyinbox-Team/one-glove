@@ -49,6 +49,8 @@ window.OG_ART = function (p) {
     async claim(id, message) { return { ok: true, demo: true }; },
     async queueLink(row) { let q = []; try { q = JSON.parse(localStorage.getItem('og_queue') || '[]'); } catch {} q.unshift({ ...row, created_at: new Date().toISOString() }); try { localStorage.setItem('og_queue', JSON.stringify(q)); } catch {} return true; },
     async queue() { try { return JSON.parse(localStorage.getItem('og_queue') || '[]'); } catch { return []; } },
+    async me() { return { user: null, admin: false, demo: true }; },
+    async approve() { return null; }, async reject() { return true; }, async replyIG() { return true; }, async setQueuePhoto() { return 'demo'; },
   };
 
   // ---------- Supabase backend ----------
@@ -75,7 +77,13 @@ window.OG_ART = function (p) {
     async stats() { const { data } = await sb.rpc('og_stats'); return data; },
     async claim(id, message) { const { data: { user } } = await sb.auth.getUser(); if (!user) return { ok: false, needAuth: true };
       const { error } = await sb.from('og_claims').insert({ sighting_id: id, claimant_id: user.id, message }); return { ok: !error, error }; },
-    async signIn(provider) { if (provider === 'email') { const email = prompt('Your email for a magic link:'); if (!email) return; await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } }); alert('Check your email for the link.'); return; } await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } }); },
+    async signIn(provider, back = location.origin) { if (provider === 'email') { const email = prompt('Your email for a magic link:'); if (!email) return; await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back } }); alert('Check your email for the link.'); return; } await sb.auth.signInWithOAuth({ provider, options: { redirectTo: back } }); },
+    async signOut() { await sb.auth.signOut(); },
+    async me() { const { data: { user } } = await sb.auth.getUser(); if (!user) return { user: null, admin: false }; const { data } = await sb.from('og_profiles').select('is_admin').eq('id', user.id).maybeSingle(); return { user, admin: !!data?.is_admin }; },
+    async approve(id, f) { const { data, error } = await sb.rpc('og_approve_ingest', { p_id: id, p_lat: f.lat, p_lng: f.lng, p_place: f.place || null, p_city: f.city || null, p_country: f.country || null, p_caption: f.caption || null, p_type: f.type || 'glove' }); if (error) throw error; return data; },
+    async reject(id) { const { error } = await sb.rpc('og_reject_ingest', { p_id: id }); if (error) throw error; return true; },
+    async setQueuePhoto(id, file) { const path = `ig/link-${id}.jpg`; const { error: ue } = await sb.storage.from(cfg.PHOTO_BUCKET).upload(path, file, { contentType: 'image/jpeg', upsert: true }); if (ue) throw ue; const { error } = await sb.from('og_ingest_queue').update({ photo_path: path }).eq('id', id); if (error) throw error; return path; },
+    async replyIG(queueId) { const { data: { session } } = await sb.auth.getSession(); const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/ig-webhook?action=reply`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}`, apikey: cfg.SUPABASE_ANON_KEY }, body: JSON.stringify({ queue_id: queueId }) }); if (!r.ok) throw new Error(await r.text()); return true; },
     async queueLink(row) { const { error } = await sb.from('og_ingest_queue').insert({ source: 'link', ...row }); if (error) throw error; return true; },
     async queue() { const { data } = await sb.from('og_ingest_queue').select('*').eq('status', 'new').order('created_at', { ascending: false }); return data || []; },
   };

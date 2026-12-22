@@ -1,4 +1,4 @@
-# One Glove — Google Play listing package (Android 1.0.0)
+# One Glove — Google Play listing package (Android 1.0.1)
 
 Prepared 2026-12-08. Paste these into Play Console. Graphics are in `store/android/`. Copy matches the iOS listing (`store/ios/listing.md`) so the two stores read the same.
 
@@ -14,7 +14,7 @@ Prepared 2026-12-08. Paste these into Play Console. Graphics are in `store/andro
 | Category | Lifestyle |
 | Tags | Lost & found, Social, Winter sports |
 | Developer | Watchkeeper Technologies Inc. (Play developer account) |
-| Version | versionCode 1, versionName 1.0.0 |
+| Version | versionCode 1, versionName 1.0.1 |
 | Min / target SDK | 26 (Android 8.0) / 36 |
 | Form factors | Phone, portrait. Tablets: not optimised, leave unchecked for now |
 
